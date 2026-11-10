@@ -22,6 +22,7 @@ package com.haembina.branchanalysis.almclient.gitlab;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
 import com.haembina.branchanalysis.almclient.gitlab.model.Commit;
 import com.haembina.branchanalysis.almclient.gitlab.model.Discussion;
+import com.haembina.branchanalysis.almclient.gitlab.model.DraftNote;
 import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequest;
 import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
 import com.haembina.branchanalysis.almclient.gitlab.model.PipelineStatus;
@@ -33,6 +34,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface GitlabClient {
+
+    List<DraftNote> getMergeRequestDraftNotes(long projectId, long mergeRequestIid) throws IOException;
+
+    DraftNote addMergeRequestDraftNote(long projectId, long mergeRequestIid, MergeRequestNote note) throws IOException;
+
+    void deleteMergeRequestDraftNote(long projectId, long mergeRequestIid, long draftNoteId) throws IOException;
+
+    void publishMergeRequestDraftNotes(long projectId, long mergeRequestIid) throws IOException;
 
     User getCurrentUser() throws IOException;
 
