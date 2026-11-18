@@ -214,9 +214,15 @@ plugins.withType(JacocoPlugin) {
 tasks.register('verifySonarqubeVersion') {
     def env = file('.env')
     def dockerfiles = [file('Dockerfile'), file('release.Dockerfile')]
+    def record = file('conventions.json')
     def expected = sonarqubeVersion
-    inputs.files([env] + dockerfiles)
+    inputs.files([env, record] + dockerfiles)
     doLast {
+        def cells = new groovy.json.JsonSlurper().parse(record).readme.fork.adds.collectMany { it.rows ?: [it] }*.here
+        if (!cells.grep(Map).any { it.key == 'sonarqubeVersion' && it.tracks == 'SonarSource/sonarqube' }) {
+            throw new GradleException(
+                "conventions.json's readme.fork has no row tracking sonarqubeVersion against SonarSource/sonarqube")
+        }
         if (!env.text.contains("SONARQUBE_VERSION=${expected}-community")) {
             throw new GradleException(".env's SONARQUBE_VERSION is not ${expected}-community, the build.gradle version")
         }
