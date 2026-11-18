@@ -47,6 +47,15 @@ Restores the branch and pull request pages the Community Build's webapp dropped.
 A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin), compared at [5f2ace3](https://github.com/mc1arke/sonarqube-community-branch-plugin/commit/5f2ace321b1a3021fc2703c1396c8f82b6946073).
 
 <details open>
+<summary><b>SonarQube</b></summary>
+
+| What | mc1arke's plugin | This fork |
+| --- | --- | --- |
+| Community Build | 26.11.0.134175 | 26.11.0.134175 |
+
+</details>
+
+<details open>
 <summary><b>CI detection</b></summary>
 
 | What | mc1arke's plugin | This fork |
@@ -63,7 +72,7 @@ A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-bran
 | --- | --- | --- |
 | GitHub issues | Check run annotations | Optionally a line comment per new issue, resolved once fixed |
 | Summary comment | Reposted each analysis | Edited in place; optionally skipped on a clean pass |
-| Branch quality gate | Pull requests only | Optionally a GitHub check run or GitLab commit status on each branch |
+| Branch quality gate | Pull requests only | Optionally a GitHub check run or GitLab commit status per branch |
 | Gitea and Forgejo | Unsupported | A commit status and a summary comment |
 
 </details>
@@ -75,8 +84,8 @@ A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-bran
 | --- | --- | --- |
 | Layout | As SonarSource left them | Long names wrap; narrow screens reflow |
 | Keyboard and screen readers | As SonarSource left them | Focus returns from dialogs; every control has a name |
-| Managing branches | As SonarSource left them | Also a name filter and bulk delete; errors show a toast |
-| Install mistakes | Unexplained | The log names a missing javaagent line; a banner flags a mismatched jar and webapp |
+| Managing branches | As SonarSource left them | Name filter, bulk delete, error toasts |
+| Install mistakes | Unexplained | The log names a missing javaagent line; a banner flags mismatched jar and webapp |
 | Project card | As SonarSource left it | Links to main, the newest branch and pull request, and each measure's issues |
 | Freshness | Not shown | Last analysis of main, branches and pull requests; whether main moved since |
 
@@ -93,11 +102,11 @@ A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-bran
 </details>
 
 <details open>
-<summary><b>How it is tested</b></summary>
+<summary><b>Testing</b></summary>
 
 | What | mc1arke's plugin | This fork |
 | --- | --- | --- |
-| Java | Coverage reported; javac warnings | Build fails under its coverage floor or on any Error Prone or javac lint finding |
+| Java | Coverage reported; javac warnings | Build fails under its coverage floor or on any Error Prone or javac finding |
 | Branch pages | Page-load checks | Jest under the same floor; Playwright against a running SonarQube |
 | Accessibility | Unchecked | Every page and dialog audited, plus keyboard and per-criterion specs |
 | Mutation testing | PIT configured | PIT weekly in CI; Stryker over the branch pages |
