@@ -111,7 +111,8 @@ flowchart LR
 - SonarQube's jars are `compileOnly`, taken from the distribution Gradle
   downloads into `sonarqube-lib`.
 - `verifySonarqubeVersion` fails the Gradle check when `.env` or a Dockerfile
-  names another SonarQube build or digest than `build.gradle` and `.env`.
+  names another build or digest, or no `readme.fork` row tracks
+  `SonarSource/sonarqube`.
 - `package.json` holds the version and the npm tooling.
 - `npm run test:coverage` checks the submodule out, runs the addons' suite, and
   removes it again, so a dependency audit reads only this repository's
