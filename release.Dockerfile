@@ -28,4 +28,5 @@ COPY --from=downloader --chown=sonarqube:root --chmod=550 /opt/sonarqube/web /op
 ENV PLUGIN_VERSION=${PLUGIN_VERSION}
 ENV SONAR_WEB_JAVAADDITIONALOPTS="-javaagent:/opt/sonarqube/extensions/plugins/haembina-branch-analysis-${PLUGIN_VERSION}.jar=web"
 ENV SONAR_CE_JAVAADDITIONALOPTS="-javaagent:/opt/sonarqube/extensions/plugins/haembina-branch-analysis-${PLUGIN_VERSION}.jar=ce"
+USER sonarqube
 ENTRYPOINT ["/opt/sonarqube/docker/branch-analysis-entrypoint.sh"]
