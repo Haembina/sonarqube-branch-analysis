@@ -43,7 +43,7 @@ import org.sonar.db.alm.setting.AlmSettingDto;
 import org.sonar.db.alm.setting.ProjectAlmSettingDto;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 
 import io.jsonwebtoken.Jwts;
@@ -82,7 +82,7 @@ public class GithubClientFactory {
             .withEndpoint(almSettingDto.getUrl())
             .withAppInstallationToken(appToken.token().getToken())
             .build();
-        GithubGraphqlClient graphql = new GithubGraphqlClient(httpClient, new ObjectMapper(), almSettingDto.getUrl(),
+        GithubGraphqlClient graphql = new GithubGraphqlClient(httpClient, JsonMapper.builder().build(),almSettingDto.getUrl(),
             appToken.token().getToken());
         return new GithubConnection(client, graphql, appToken.appSlug());
     }
