@@ -130,6 +130,8 @@ A scan naming no branch or pull request reads them from the CI it runs in:
 - Azure Pipelines, Bitbucket Pipelines, Buildkite, CircleCI, Cirrus CI,
   Codemagic, Drone, GitHub Actions, GitLab CI, Jenkins, TeamCity and
   Woodpecker.
+- Forgejo Actions reads as GitHub Actions; its `refs/pull/<n>/head` runs are
+  pull requests.
 - CircleCI names no target branch, so its pull requests compare against the
   main branch.
 - TeamCity's branch and pull request come from the build parameter files

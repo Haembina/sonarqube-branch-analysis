@@ -44,7 +44,7 @@ Restores the branch and pull request pages the Community Build's webapp dropped.
 
 ## What this fork adds
 
-A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin), compared at [5f2ace3](https://github.com/mc1arke/sonarqube-community-branch-plugin/commit/5f2ace321b1a3021fc2703c1396c8f82b6946073).
+A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin), compared at [4772aae](https://github.com/mc1arke/sonarqube-community-branch-plugin/commit/4772aaeaf9dbadcd603a8b1ead1f0dd255afcd1f).
 
 <details open>
 <summary><b>SonarQube</b></summary>
