@@ -210,8 +210,11 @@ api "${SONARQUBE_URL}/api/project_pull_requests/list?project=${project_key}" \
   || fail "pull request 1 is not listed"
 assert_quality_gate "pullRequest=1"
 api "${SONARQUBE_URL}/api/analysis_freshness/list?projects=${project_key}" \
-  | jq -e '.projects[0] | (.newestBranch.analysisDate and .newestPullRequest.analysisDate and .mainState == "UNKNOWN")' >/dev/null \
+  | jq -e '.projects[0] | (.newestBranch.analysisDate and .newestPullRequest.analysisDate)' >/dev/null \
   || fail "analysis_freshness gives no branch or pull request age"
+api "${SONARQUBE_URL}/api/analysis_freshness/main_state?projects=${project_key}" \
+  | jq -e '.projects[0].mainState == "UNKNOWN"' >/dev/null \
+  || fail "analysis_freshness/main_state cannot say an unbound project's main state is unknown"
 
 github_pull_request() {
   scanner_env=(-e GITHUB_ACTIONS=true -e "GITHUB_REF=refs/pull/$1/merge" -e GITHUB_HEAD_REF=feature/ci -e GITHUB_BASE_REF=main)

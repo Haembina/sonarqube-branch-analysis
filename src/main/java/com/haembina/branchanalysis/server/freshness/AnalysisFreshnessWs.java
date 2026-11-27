@@ -41,6 +41,9 @@ import org.sonar.server.user.UserSession;
 
 public class AnalysisFreshnessWs implements WebService, RequestHandler {
 
+    static final String LIST_SINCE = "27.4.0";
+    static final String MAIN_STATE_SINCE = "27.4.5";
+
     private final DbClient dbClient;
     private final UserSession userSession;
     private final MainStateAction mainStateAction;
@@ -57,9 +60,13 @@ public class AnalysisFreshnessWs implements WebService, RequestHandler {
             .setDescription("When each project's main branch, branches and pull requests were last analyzed, and whether main has moved since.");
         FreshnessRequests.defineProjects(controller.createAction("list")
             .setDescription("Lists the newest analysis of main, of any branch and of any pull request for each project, read from the database alone.")
+            .setSince(LIST_SINCE)
+            .setResponseExample(AnalysisFreshnessWs.class.getResource("list-example.json"))
             .setHandler(this));
         FreshnessRequests.defineProjects(controller.createAction("main_state")
             .setDescription("Says for each project whether the forge's main has commits its last analysis did not see.")
+            .setSince(MAIN_STATE_SINCE)
+            .setResponseExample(AnalysisFreshnessWs.class.getResource("main-state-example.json"))
             .setHandler(mainStateAction));
         controller.done();
     }

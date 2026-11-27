@@ -1,0 +1,22 @@
+{
+  "projects": [
+    {
+      "key": "billing",
+      "main": {
+        "name": "main",
+        "analysisDate": "2026-11-27T09:12:44+0100",
+        "revision": "4f2a9c1d7e3b5a8f0c6d2e9b1a7f3c5d8e0b2a4c"
+      },
+      "newestBranch": {
+        "name": "feature/export",
+        "analysisDate": "2026-11-27T10:03:18+0100",
+        "revision": "9b1d3f5a7c2e4b6d8f0a1c3e5b7d9f2a4c6e8b0d"
+      },
+      "newestPullRequest": {
+        "name": "42",
+        "analysisDate": "2026-11-27T10:41:02+0100",
+        "revision": "c3e5a7b9d1f2a4c6e8b0d2f4a6c8e1b3d5f7a9c2"
+      }
+    }
+  ]
+}

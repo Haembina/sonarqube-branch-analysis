@@ -111,7 +111,10 @@ class AnalysisFreshnessWsTest {
         WebService.Controller controller = context.controller("api/analysis_freshness");
         assertThat(controller.action("list").handler()).isSameAs(underTest);
         assertThat(controller.action("main_state").handler()).isSameAs(mainStateAction);
+        assertThat(controller.action("list").since()).isEqualTo(AnalysisFreshnessWs.LIST_SINCE);
+        assertThat(controller.action("main_state").since()).isEqualTo(AnalysisFreshnessWs.MAIN_STATE_SINCE);
         for (WebService.Action action : controller.actions()) {
+            assertThat(action.responseExampleAsString()).contains("\"projects\"");
             assertThat(action.param(FreshnessRequests.PROJECTS_PARAMETER).isRequired()).isTrue();
             assertThat(action.param(FreshnessRequests.PROJECTS_PARAMETER).maxValuesAllowed()).isEqualTo(FreshnessRequests.MAX_PROJECTS);
         }
