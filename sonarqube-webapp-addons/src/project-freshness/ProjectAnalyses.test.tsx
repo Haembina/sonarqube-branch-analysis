@@ -18,7 +18,7 @@
 
 import { screen, waitFor } from '@testing-library/react';
 import { renderComponent } from '~sq-server-commons/helpers/testReactTestingUtils';
-import { loadProjectFreshness, ProjectFreshness } from './project-freshness.adapter';
+import { loadMainState, loadProjectFreshness, MainState, ProjectFreshness } from './project-freshness.adapter';
 import ProjectAnalyses from './ProjectAnalyses';
 
 jest.mock('./project-freshness.adapter');
@@ -27,8 +27,9 @@ const MAIN_DATE = '2026-11-17T09:00:00+0100';
 const BRANCH_DATE = '2026-11-17T10:00:00+0100';
 const PULL_REQUEST_DATE = '2026-11-17T11:00:00+0100';
 
-function answer(freshness: ProjectFreshness | null) {
+function answer(freshness: ProjectFreshness | null, mainState: MainState = 'CURRENT') {
   jest.mocked(loadProjectFreshness).mockResolvedValue(freshness);
+  jest.mocked(loadMainState).mockResolvedValue({ key: 'project', mainState });
 }
 
 function renderAnalyses(analysisDate?: string) {
@@ -41,6 +42,7 @@ function renderAnalyses(analysisDate?: string) {
 
 beforeEach(() => {
   jest.mocked(loadProjectFreshness).mockReset();
+  jest.mocked(loadMainState).mockReset();
 });
 
 describe("capability project-freshness: see when each project's branches and pull requests were last analyzed", () => {
@@ -48,7 +50,6 @@ describe("capability project-freshness: see when each project's branches and pul
     answer({
       key: 'project',
       main: { analysisDate: MAIN_DATE, name: 'main', revision: 'abc123' },
-      mainState: 'CURRENT',
       newestBranch: { analysisDate: BRANCH_DATE, name: 'feature/one' },
       newestPullRequest: { analysisDate: PULL_REQUEST_DATE, name: '12' },
     });
@@ -67,11 +68,25 @@ describe("capability project-freshness: see when each project's branches and pul
   });
 
   it('says main has new commits when the forge moved past its analysis', async () => {
-    answer({ key: 'project', main: { analysisDate: MAIN_DATE, name: 'main' }, mainState: 'MOVED' });
+    answer({ key: 'project', main: { analysisDate: MAIN_DATE, name: 'main' } }, 'MOVED');
     renderAnalyses(MAIN_DATE);
 
     expect(await screen.findByText('branch_analysis.freshness.main_moved')).toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(loadMainState).toHaveBeenCalledWith('project');
+  });
+
+  it('draws the branch and pull request rows while the forge has not answered', async () => {
+    jest.mocked(loadProjectFreshness).mockResolvedValue({
+      key: 'project',
+      main: { analysisDate: MAIN_DATE, name: 'main' },
+      newestPullRequest: { analysisDate: PULL_REQUEST_DATE, name: '12' },
+    });
+    jest.mocked(loadMainState).mockReturnValue(new Promise(() => undefined));
+    renderAnalyses(MAIN_DATE);
+
+    expect(await screen.findByRole('link', { name: /branch_analysis\.freshness\.pull_request_name\.12/ })).toBeInTheDocument();
+    expect(screen.queryByText('branch_analysis.freshness.main_moved')).not.toBeInTheDocument();
   });
 
   it('draws main from the card alone until the server answers, and when it answers nothing', async () => {
@@ -86,7 +101,7 @@ describe("capability project-freshness: see when each project's branches and pul
   });
 
   it('skips an analysis with no date', async () => {
-    answer({ key: 'project', mainState: 'UNKNOWN', newestBranch: { name: 'feature/never' } });
+    answer({ key: 'project', newestBranch: { name: 'feature/never' } }, 'UNKNOWN');
     renderAnalyses();
 
     await waitFor(() => expect(loadProjectFreshness).toHaveBeenCalled());

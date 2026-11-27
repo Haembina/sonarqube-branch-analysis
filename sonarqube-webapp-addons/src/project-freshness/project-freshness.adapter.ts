@@ -19,6 +19,7 @@
 import { getJSON } from '~adapters/helpers/request';
 
 export const FRESHNESS_URL = '/api/analysis_freshness/list';
+export const MAIN_STATE_URL = '/api/analysis_freshness/main_state';
 export const MAX_PROJECTS_PER_REQUEST = 100;
 
 export interface Analysis {
@@ -32,51 +33,58 @@ export type MainState = 'CURRENT' | 'MOVED' | 'UNKNOWN';
 export interface ProjectFreshness {
   key: string;
   main?: Analysis;
-  mainState: MainState;
   newestBranch?: Analysis;
   newestPullRequest?: Analysis;
 }
 
-interface Waiting {
+export interface ProjectMainState {
+  key: string;
+  mainState: MainState;
+}
+
+interface Waiting<T> {
   reject: (error: unknown) => void;
-  resolve: (freshness: ProjectFreshness | null) => void;
+  resolve: (answer: T | null) => void;
 }
 
-let pending = new Map<string, Waiting[]>();
+function batched<T extends { key: string }>(url: string): (key: string) => Promise<T | null> {
+  let pending = new Map<string, Waiting<T>[]>();
 
-async function request(keys: string[]): Promise<Map<string, ProjectFreshness>> {
-  const { projects } = await getJSON<{ projects: ProjectFreshness[] }>(FRESHNESS_URL, {
-    projects: keys.join(','),
-  });
-  return new Map(projects.map((project) => [project.key, project]));
-}
+  async function request(keys: string[]): Promise<Map<string, T>> {
+    const { projects } = await getJSON<{ projects: T[] }>(url, { projects: keys.join(',') });
+    return new Map(projects.map((project) => [project.key, project]));
+  }
 
-async function flush(): Promise<void> {
-  const batch = pending;
-  pending = new Map();
-  const keys = [...batch.keys()];
-  const slices = Array.from({ length: Math.ceil(keys.length / MAX_PROJECTS_PER_REQUEST) }, (_, index) =>
-    keys.slice(index * MAX_PROJECTS_PER_REQUEST, (index + 1) * MAX_PROJECTS_PER_REQUEST),
-  );
-  await Promise.all(
-    slices.map(async (slice) => {
-      try {
-        const answers = await request(slice);
-        slice.forEach((key) => batch.get(key)?.forEach(({ resolve }) => resolve(answers.get(key) ?? null)));
-      } catch (error) {
-        slice.forEach((key) => batch.get(key)?.forEach(({ reject }) => reject(error)));
+  async function flush(): Promise<void> {
+    const batch = pending;
+    pending = new Map();
+    const keys = [...batch.keys()];
+    const slices = Array.from({ length: Math.ceil(keys.length / MAX_PROJECTS_PER_REQUEST) }, (_, index) =>
+      keys.slice(index * MAX_PROJECTS_PER_REQUEST, (index + 1) * MAX_PROJECTS_PER_REQUEST),
+    );
+    await Promise.all(
+      slices.map(async (slice) => {
+        try {
+          const answers = await request(slice);
+          slice.forEach((key) => batch.get(key)?.forEach(({ resolve }) => resolve(answers.get(key) ?? null)));
+        } catch (error) {
+          slice.forEach((key) => batch.get(key)?.forEach(({ reject }) => reject(error)));
+        }
+      }),
+    );
+  }
+
+  return (key) =>
+    new Promise((resolve, reject) => {
+      if (pending.size === 0) {
+        queueMicrotask(() => {
+          void flush();
+        });
       }
-    }),
-  );
+      pending.set(key, [...(pending.get(key) ?? []), { reject, resolve }]);
+    });
 }
 
-export function loadProjectFreshness(key: string): Promise<ProjectFreshness | null> {
-  return new Promise((resolve, reject) => {
-    if (pending.size === 0) {
-      queueMicrotask(() => {
-        void flush();
-      });
-    }
-    pending.set(key, [...(pending.get(key) ?? []), { reject, resolve }]);
-  });
-}
+export const loadProjectFreshness = batched<ProjectFreshness>(FRESHNESS_URL);
+
+export const loadMainState = batched<ProjectMainState>(MAIN_STATE_URL);

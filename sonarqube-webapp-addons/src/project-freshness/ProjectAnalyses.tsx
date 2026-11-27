@@ -31,6 +31,7 @@ import DateTimeFormatter from '~shared/components/intl/DateTimeFormatter';
 import { getProjectOverviewUrl } from '~shared/helpers/urls';
 import { getBranchUrl, getPullRequestUrl } from '~sq-server-commons/helpers/urls';
 import { Analysis } from './project-freshness.adapter';
+import { useMainState } from './use-main-state.hook';
 import { useProjectFreshness } from './use-project-freshness.hook';
 
 export interface ProjectAnalysesProps {
@@ -77,6 +78,7 @@ function AnalysisRow({ analysis, children, icon, label, to }: Readonly<AnalysisR
 
 export default function ProjectAnalyses({ analysisDate, projectKey }: Readonly<ProjectAnalysesProps>) {
   const { data } = useProjectFreshness(projectKey);
+  const { data: state } = useMainState(projectKey);
   const main = data?.main ?? { analysisDate, name: '' };
 
   return (
@@ -87,7 +89,7 @@ export default function ProjectAnalyses({ analysisDate, projectKey }: Readonly<P
         label={main.name || <FormattedMessage id="branch_analysis.freshness.main" />}
         to={getProjectOverviewUrl(projectKey)}
       >
-        {data?.mainState === 'MOVED' && (
+        {state?.mainState === 'MOVED' && (
           <Badge variety="warning">
             <FormattedMessage id="branch_analysis.freshness.main_moved" />
           </Badge>

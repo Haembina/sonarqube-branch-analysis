@@ -55,6 +55,7 @@ import com.haembina.branchanalysis.server.CommunityBranchSupportDelegate;
 import com.haembina.branchanalysis.server.MonoRepoFeature;
 import com.haembina.branchanalysis.server.freshness.AnalysisFreshnessWs;
 import com.haembina.branchanalysis.server.freshness.MainHeadReader;
+import com.haembina.branchanalysis.server.freshness.MainStateAction;
 import com.haembina.branchanalysis.server.pullrequest.validator.AzureDevopsValidator;
 import com.haembina.branchanalysis.server.pullrequest.validator.BitbucketValidator;
 import com.haembina.branchanalysis.server.pullrequest.validator.GithubValidator;
@@ -133,6 +134,7 @@ public class CommunityBranchPlugin implements Plugin, CoreExtension {
                     AnalysisCleaner.class,
                     AnalysisCleanerSchedule.class,
                     MainHeadReader.class,
+                    MainStateAction.class,
                     AnalysisFreshnessWs.class);
 
         }

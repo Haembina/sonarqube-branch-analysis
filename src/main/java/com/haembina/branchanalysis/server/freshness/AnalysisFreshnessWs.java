@@ -19,12 +19,10 @@
 package com.haembina.branchanalysis.server.freshness;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -38,61 +36,43 @@ import org.sonar.db.DbSession;
 import org.sonar.db.component.BranchDto;
 import org.sonar.db.component.BranchType;
 import org.sonar.db.component.SnapshotDto;
-import org.sonar.db.permission.ProjectPermission;
 import org.sonar.db.project.ProjectDto;
 import org.sonar.server.user.UserSession;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-
 public class AnalysisFreshnessWs implements WebService, RequestHandler {
-
-    static final String PROJECTS_PARAMETER = "projects";
-    static final int MAX_PROJECTS = 100;
 
     private final DbClient dbClient;
     private final UserSession userSession;
-    private final MainHeadReader mainHeadReader;
-    private final ObjectMapper objectMapper = JsonMapper.builder()
-        .defaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.USE_DEFAULTS))
-        .build();
+    private final MainStateAction mainStateAction;
 
-    public AnalysisFreshnessWs(DbClient dbClient, UserSession userSession, MainHeadReader mainHeadReader) {
+    public AnalysisFreshnessWs(DbClient dbClient, UserSession userSession, MainStateAction mainStateAction) {
         this.dbClient = dbClient;
         this.userSession = userSession;
-        this.mainHeadReader = mainHeadReader;
+        this.mainStateAction = mainStateAction;
     }
 
     @Override
     public void define(Context context) {
         NewController controller = context.createController("api/analysis_freshness")
             .setDescription("When each project's main branch, branches and pull requests were last analyzed, and whether main has moved since.");
-        controller.createAction("list")
-            .setDescription("Lists the newest analysis of main, of any branch and of any pull request for each project, "
-                + "and whether the forge's main has commits its last analysis did not see.")
-            .setHandler(this)
-            .createParam(PROJECTS_PARAMETER)
-            .setDescription("Comma-separated project keys")
-            .setRequired(true)
-            .setMaxValuesAllowed(MAX_PROJECTS);
+        FreshnessRequests.defineProjects(controller.createAction("list")
+            .setDescription("Lists the newest analysis of main, of any branch and of any pull request for each project, read from the database alone.")
+            .setHandler(this));
+        FreshnessRequests.defineProjects(controller.createAction("main_state")
+            .setDescription("Says for each project whether the forge's main has commits its last analysis did not see.")
+            .setHandler(mainStateAction));
         controller.done();
     }
 
     @Override
     public void handle(Request request, Response response) throws IOException {
-        List<String> keys = request.mandatoryParamAsStrings(PROJECTS_PARAMETER);
         List<ProjectFreshness> projects;
         try (DbSession dbSession = dbClient.openSession(false)) {
-            List<ProjectDto> visible = userSession.keepAuthorizedEntities(ProjectPermission.USER, dbClient.projectDao().selectProjectsByKeys(dbSession, keys));
-            projects = visible.stream().map(project -> freshness(dbSession, project)).toList();
+            projects = FreshnessRequests.visibleProjects(dbClient, userSession, dbSession, request).stream()
+                .map(project -> freshness(dbSession, project))
+                .toList();
         }
-        Response.Stream stream = response.stream();
-        stream.setMediaType("application/json");
-        stream.setStatus(200);
-        try (OutputStream output = stream.output()) {
-            objectMapper.writeValue(output, new FreshnessResponse(projects));
-        }
+        FreshnessRequests.write(response, new FreshnessResponse(projects));
     }
 
     private ProjectFreshness freshness(DbSession dbSession, ProjectDto project) {
@@ -100,17 +80,9 @@ public class AnalysisFreshnessWs implements WebService, RequestHandler {
         Map<String, SnapshotDto> analyses = dbClient.snapshotDao()
             .selectLastAnalysesByRootComponentUuids(dbSession, branches.stream().map(BranchDto::getUuid).toList()).stream()
             .collect(Collectors.toMap(SnapshotDto::getRootComponentUuid, Function.identity()));
-        Optional<BranchDto> main = branches.stream().filter(BranchDto::isMain).findFirst();
-        Analysis mainAnalysis = main.map(branch -> analysis(branch, analyses)).orElse(null);
-        return new ProjectFreshness(project.getKey(), mainAnalysis,
-            newest(branches, analyses, BranchType.BRANCH), newest(branches, analyses, BranchType.PULL_REQUEST),
-            main.flatMap(branch -> mainState(dbSession, project, branch, analyses.get(branch.getUuid()))).orElse(MainState.UNKNOWN));
-    }
-
-    private Optional<MainState> mainState(DbSession dbSession, ProjectDto project, BranchDto main, SnapshotDto analysis) {
-        return Optional.ofNullable(analysis).map(SnapshotDto::getRevision)
-            .flatMap(revision -> mainHeadReader.read(dbSession, project, main.getKey())
-                .map(head -> head.equals(revision) ? MainState.CURRENT : MainState.MOVED));
+        Analysis main = branches.stream().filter(BranchDto::isMain).findFirst().map(branch -> analysis(branch, analyses)).orElse(null);
+        return new ProjectFreshness(project.getKey(), main,
+            newest(branches, analyses, BranchType.BRANCH), newest(branches, analyses, BranchType.PULL_REQUEST));
     }
 
     private static Analysis newest(Collection<BranchDto> branches, Map<String, SnapshotDto> analyses, BranchType type) {
@@ -130,11 +102,7 @@ public class AnalysisFreshnessWs implements WebService, RequestHandler {
     record FreshnessResponse(List<ProjectFreshness> projects) {
     }
 
-    record ProjectFreshness(String key, Analysis main, Analysis newestBranch, Analysis newestPullRequest, MainState mainState) {
-    }
-
-    enum MainState {
-        CURRENT, MOVED, UNKNOWN
+    record ProjectFreshness(String key, Analysis main, Analysis newestBranch, Analysis newestPullRequest) {
     }
 
     record Analysis(String name, String analysisDate, String revision) {

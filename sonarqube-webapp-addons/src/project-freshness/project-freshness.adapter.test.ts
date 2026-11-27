@@ -19,7 +19,9 @@
 import { getJSON } from '~adapters/helpers/request';
 import {
   FRESHNESS_URL,
+  loadMainState,
   loadProjectFreshness,
+  MAIN_STATE_URL,
   MAX_PROJECTS_PER_REQUEST,
   ProjectFreshness,
 } from './project-freshness.adapter';
@@ -27,7 +29,7 @@ import {
 jest.mock('~adapters/helpers/request');
 
 function freshness(key: string): ProjectFreshness {
-  return { key, mainState: 'CURRENT' };
+  return { key };
 }
 
 function answerEveryKey() {
@@ -48,6 +50,23 @@ it('asks once for every card drawn in the same pass', async () => {
   expect(answers).toEqual([freshness('one'), freshness('two'), freshness('one')]);
   expect(getJSON).toHaveBeenCalledTimes(1);
   expect(getJSON).toHaveBeenCalledWith(FRESHNESS_URL, { projects: 'one,two' });
+});
+
+it('asks for main states in a request of their own, so the dates never wait on the forge', async () => {
+  jest.mocked(getJSON).mockImplementation((url, data) =>
+    Promise.resolve({
+      projects: String(data?.projects)
+        .split(',')
+        .map((key) => (url === MAIN_STATE_URL ? { key, mainState: 'MOVED' } : freshness(key))),
+    }),
+  );
+
+  const [dates, state] = await Promise.all([loadProjectFreshness('one'), loadMainState('one')]);
+
+  expect(dates).toEqual(freshness('one'));
+  expect(state).toEqual({ key: 'one', mainState: 'MOVED' });
+  expect(getJSON).toHaveBeenCalledWith(FRESHNESS_URL, { projects: 'one' });
+  expect(getJSON).toHaveBeenCalledWith(MAIN_STATE_URL, { projects: 'one' });
 });
 
 it('splits a page of more projects than one request takes', async () => {
