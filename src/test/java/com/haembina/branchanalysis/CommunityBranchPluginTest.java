@@ -72,7 +72,6 @@ import com.haembina.branchanalysis.housekeeping.AnalysisCleanerSchedule;
 import com.haembina.branchanalysis.housekeeping.HousekeepingSettings;
 import com.haembina.branchanalysis.housekeeping.forge.ForgeReaderFactory;
 import java.util.Collection;
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
