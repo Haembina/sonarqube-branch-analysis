@@ -92,6 +92,7 @@ class GithubActionsAutoConfigurerTest {
 
     @ParameterizedTest(name = "GITHUB_REF={0}, GITHUB_HEAD_REF={1}")
     @CsvSource({"refs/heads/feature, source",
+            "refs/pull/id/other, source",
             "refs/pull/id/merge, ''"})
     void shouldTreatRefAsBranchUnlessItIsAPullRequestRefWithSource(String ref, String headRef) {
         System2 system2 = mock();
