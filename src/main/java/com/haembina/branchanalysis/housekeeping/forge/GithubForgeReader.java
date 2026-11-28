@@ -20,7 +20,6 @@ package com.haembina.branchanalysis.housekeeping.forge;
 
 import java.io.IOException;
 import java.time.Instant;
-import java.util.Date;
 import java.util.Optional;
 
 import org.kohsuke.github.GHFileNotFoundException;
@@ -46,7 +45,7 @@ final class GithubForgeReader implements ForgeReader {
         }
         Instant closed = Optional.ofNullable(pullRequest.getMergedAt())
                 .or(() -> Optional.ofNullable(pullRequest.getClosedAt()))
-                .map(Date::toInstant)
+                .map(java.util.Date::toInstant)
                 .orElse(Instant.EPOCH);
         return new ChangeRequestState(closed);
     }
