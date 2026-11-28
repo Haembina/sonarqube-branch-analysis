@@ -49,6 +49,7 @@ import com.haembina.branchanalysis.server.CommunityBranchSupportDelegate;
 import com.haembina.branchanalysis.server.MonoRepoFeature;
 import com.haembina.branchanalysis.server.freshness.AnalysisFreshnessWs;
 import com.haembina.branchanalysis.server.freshness.MainHeadReader;
+import com.haembina.branchanalysis.server.freshness.MainStateAction;
 import com.haembina.branchanalysis.server.pullrequest.validator.AzureDevopsValidator;
 import com.haembina.branchanalysis.server.pullrequest.validator.BitbucketValidator;
 import com.haembina.branchanalysis.server.pullrequest.validator.GithubValidator;
@@ -183,6 +184,7 @@ class CommunityBranchPluginTest {
                 AnalysisCleaner.class,
                 AnalysisCleanerSchedule.class,
                 MainHeadReader.class,
+                MainStateAction.class,
                 AnalysisFreshnessWs.class);
 
         verify(context).addExtensions(any(PropertyDefinition.class), any(PropertyDefinition.class), eq(MonoRepoFeature.class));

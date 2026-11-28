@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +62,7 @@ class AnalysisFreshnessWsTest {
     private final BranchDao branchDao = mock();
     private final SnapshotDao snapshotDao = mock();
     private final UserSession userSession = mock();
-    private final MainHeadReader mainHeadReader = mock();
+    private final MainStateAction mainStateAction = mock();
     private final Request request = mock();
     private final Response response = mock();
     private final Response.Stream stream = mock();
@@ -71,7 +70,7 @@ class AnalysisFreshnessWsTest {
     private final ProjectDto project = new ProjectDto().setUuid("project-uuid").setKey("project");
     private final List<BranchDto> branches = new ArrayList<>();
     private final List<SnapshotDto> snapshots = new ArrayList<>();
-    private final AnalysisFreshnessWs underTest = new AnalysisFreshnessWs(dbClient, userSession, mainHeadReader);
+    private final AnalysisFreshnessWs underTest = new AnalysisFreshnessWs(dbClient, userSession, mainStateAction);
 
     @BeforeEach
     void setUp() {
@@ -79,7 +78,7 @@ class AnalysisFreshnessWsTest {
         when(dbClient.projectDao()).thenReturn(projectDao);
         when(dbClient.branchDao()).thenReturn(branchDao);
         when(dbClient.snapshotDao()).thenReturn(snapshotDao);
-        when(request.mandatoryParamAsStrings(AnalysisFreshnessWs.PROJECTS_PARAMETER)).thenReturn(List.of("project"));
+        when(request.mandatoryParamAsStrings(FreshnessRequests.PROJECTS_PARAMETER)).thenReturn(List.of("project"));
         when(projectDao.selectProjectsByKeys(dbSession, List.of("project"))).thenReturn(List.of(project));
         when(userSession.keepAuthorizedEntities(ProjectPermission.USER, List.of(project))).thenReturn(List.of(project));
         when(branchDao.selectByProject(dbSession, project)).thenReturn(branches);
@@ -99,19 +98,26 @@ class AnalysisFreshnessWsTest {
     private String answer() throws IOException {
         underTest.handle(request, response);
         verify(stream).setMediaType("application/json");
+        verify(stream).setStatus(200);
         return output.toString(StandardCharsets.UTF_8);
     }
 
     @Test
-    void definesTheListActionForUpToAHundredProjects() {
+    void definesTheListAndMainStateActionsForUpToAHundredProjects() {
         WebService.Context context = new WebService.Context();
 
         underTest.define(context);
 
-        WebService.Action action = context.controller("api/analysis_freshness").action("list");
-        assertThat(action.handler()).isSameAs(underTest);
-        assertThat(action.param(AnalysisFreshnessWs.PROJECTS_PARAMETER).isRequired()).isTrue();
-        assertThat(action.param(AnalysisFreshnessWs.PROJECTS_PARAMETER).maxValuesAllowed()).isEqualTo(AnalysisFreshnessWs.MAX_PROJECTS);
+        WebService.Controller controller = context.controller("api/analysis_freshness");
+        assertThat(controller.action("list").handler()).isSameAs(underTest);
+        assertThat(controller.action("main_state").handler()).isSameAs(mainStateAction);
+        assertThat(controller.action("list").since()).isEqualTo(AnalysisFreshnessWs.LIST_SINCE);
+        assertThat(controller.action("main_state").since()).isEqualTo(AnalysisFreshnessWs.MAIN_STATE_SINCE);
+        for (WebService.Action action : controller.actions()) {
+            assertThat(action.responseExampleAsString()).contains("\"projects\"");
+            assertThat(action.param(FreshnessRequests.PROJECTS_PARAMETER).isRequired()).isTrue();
+            assertThat(action.param(FreshnessRequests.PROJECTS_PARAMETER).maxValuesAllowed()).isEqualTo(FreshnessRequests.MAX_PROJECTS);
+        }
     }
 
     @Test
@@ -121,48 +127,30 @@ class AnalysisFreshnessWsTest {
         analyzed(BranchType.BRANCH, "feature-new", false, NEWER_BRANCH_ANALYZED, "b2");
         analyzed(BranchType.BRANCH, "feature-never", false, null, null);
         analyzed(BranchType.PULL_REQUEST, "12", false, PULL_REQUEST_ANALYZED, "p1");
-        when(mainHeadReader.read(dbSession, project, "main")).thenReturn(Optional.of("abc123"));
 
         assertThat(answer()).isEqualTo("{\"projects\":[{\"key\":\"project\","
             + "\"main\":{\"name\":\"main\",\"analysisDate\":\"" + DateUtils.formatDateTime(MAIN_ANALYZED) + "\",\"revision\":\"abc123\"},"
             + "\"newestBranch\":{\"name\":\"feature-new\",\"analysisDate\":\"" + DateUtils.formatDateTime(NEWER_BRANCH_ANALYZED) + "\",\"revision\":\"b2\"},"
-            + "\"newestPullRequest\":{\"name\":\"12\",\"analysisDate\":\"" + DateUtils.formatDateTime(PULL_REQUEST_ANALYZED) + "\",\"revision\":\"p1\"},"
-            + "\"mainState\":\"CURRENT\"}]}");
+            + "\"newestPullRequest\":{\"name\":\"12\",\"analysisDate\":\"" + DateUtils.formatDateTime(PULL_REQUEST_ANALYZED) + "\",\"revision\":\"p1\"}}]}");
     }
 
     @Test
-    void saysMainMovedWhenTheForgeHeadIsNotTheAnalyzedCommit() throws IOException {
+    void leavesOutBranchesAndPullRequestsNeverAnalyzed() throws IOException {
         analyzed(BranchType.BRANCH, "main", true, MAIN_ANALYZED, "abc123");
-        when(mainHeadReader.read(dbSession, project, "main")).thenReturn(Optional.of("def456"));
 
-        assertThat(answer()).contains("\"mainState\":\"MOVED\"").doesNotContain("newestBranch").doesNotContain("newestPullRequest");
+        assertThat(answer()).doesNotContain("newestBranch").doesNotContain("newestPullRequest");
     }
 
     @Test
-    void cannotTellWhenTheForgeGivesNoHead() throws IOException {
-        analyzed(BranchType.BRANCH, "main", true, MAIN_ANALYZED, "abc123");
-        when(mainHeadReader.read(dbSession, project, "main")).thenReturn(Optional.empty());
-
-        assertThat(answer()).contains("\"mainState\":\"UNKNOWN\"");
-    }
-
-    @Test
-    void cannotTellWhenTheAnalysisRecordedNoRevision() throws IOException {
-        analyzed(BranchType.BRANCH, "main", true, MAIN_ANALYZED, null);
-
-        assertThat(answer()).contains("\"main\":{\"name\":\"main\",\"analysisDate\"").contains("\"mainState\":\"UNKNOWN\"");
-    }
-
-    @Test
-    void cannotTellWhenMainWasNeverAnalyzed() throws IOException {
+    void namesMainWithNoDateWhenMainWasNeverAnalyzed() throws IOException {
         analyzed(BranchType.BRANCH, "main", true, null, null);
 
-        assertThat(answer()).isEqualTo("{\"projects\":[{\"key\":\"project\",\"main\":{\"name\":\"main\"},\"mainState\":\"UNKNOWN\"}]}");
+        assertThat(answer()).isEqualTo("{\"projects\":[{\"key\":\"project\",\"main\":{\"name\":\"main\"}}]}");
     }
 
     @Test
-    void cannotTellForAProjectWithNoMainBranch() throws IOException {
-        assertThat(answer()).isEqualTo("{\"projects\":[{\"key\":\"project\",\"mainState\":\"UNKNOWN\"}]}");
+    void answersOnlyTheKeyForAProjectWithNoMainBranch() throws IOException {
+        assertThat(answer()).isEqualTo("{\"projects\":[{\"key\":\"project\"}]}");
     }
 
     @Test

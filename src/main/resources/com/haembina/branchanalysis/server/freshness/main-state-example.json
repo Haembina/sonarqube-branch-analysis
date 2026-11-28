@@ -1,0 +1,12 @@
+{
+  "projects": [
+    {
+      "key": "billing",
+      "mainState": "MOVED"
+    },
+    {
+      "key": "invoices",
+      "mainState": "CURRENT"
+    }
+  ]
+}
