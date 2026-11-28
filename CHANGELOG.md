@@ -6,6 +6,14 @@ This file is written by `npm run release`, never by hand. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## 27.4.5 (2026-11-28)
+
+### Bug Fixes
+
+* the freshness actions document their response and first version
+* project cards show branches and pull requests at once, not after the forge answers
+* Forgejo Actions pull requests are analyzed as pull requests, not branches
+
 ## 27.4.4 (2026-11-18)
 
 ### Bug Fixes
