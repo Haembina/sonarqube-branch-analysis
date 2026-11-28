@@ -91,9 +91,10 @@ class GithubActionsAutoConfigurerTest {
     }
 
     @ParameterizedTest(name = "GITHUB_REF={0}, GITHUB_HEAD_REF={1}")
-    @CsvSource({"refs/pull/id/head, source",
+    @CsvSource({"refs/heads/feature, source",
+            "refs/pull/id/other, source",
             "refs/pull/id/merge, ''"})
-    void shouldTreatRefAsBranchUnlessItIsAPullRequestMergeRefWithSource(String ref, String headRef) {
+    void shouldTreatRefAsBranchUnlessItIsAPullRequestRefWithSource(String ref, String headRef) {
         System2 system2 = mock();
         when(system2.envVariable("GITHUB_ACTIONS")).thenReturn("true");
         when(system2.envVariable("GITHUB_REF")).thenReturn(ref);
@@ -108,5 +109,36 @@ class GithubActionsAutoConfigurerTest {
         assertThat(underTest.detectConfiguration(system2, projectBranches)).contains(branchConfiguration);
         verify(branchConfigurationFactory).createBranchConfiguration("ref-name", projectBranches);
         verify(branchConfigurationFactory, never()).createPullRequestConfiguration(any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldDetectForgejoPullRequestHeadRef() {
+        System2 system2 = mock();
+        when(system2.envVariable("GITHUB_ACTIONS")).thenReturn("true");
+        when(system2.envVariable("GITHUB_HEAD_REF")).thenReturn("feature/customer");
+        when(system2.envVariable("GITHUB_REF")).thenReturn("refs/pull/2/head");
+        when(system2.envVariable("GITHUB_BASE_REF")).thenReturn("main");
+        BranchConfigurationFactory factory = mock();
+        BranchConfiguration configuration = mock();
+        when(factory.createPullRequestConfiguration(any(), any(), any(), any())).thenReturn(configuration);
+        ProjectBranches branches = mock();
+
+        assertThat(new GithubActionsAutoConfigurer(factory).detectConfiguration(system2, branches)).contains(configuration);
+        verify(factory).createPullRequestConfiguration("2", "feature/customer", "main", branches);
+    }
+
+    @Test
+    void shouldUseBranchConfigurationForHeadRefWithoutSourceBranch() {
+        System2 system2 = mock();
+        when(system2.envVariable("GITHUB_ACTIONS")).thenReturn("true");
+        when(system2.envVariable("GITHUB_REF")).thenReturn("refs/pull/2/head");
+        when(system2.envVariable("GITHUB_REF_NAME")).thenReturn("2");
+        BranchConfigurationFactory factory = mock();
+        BranchConfiguration configuration = mock();
+        when(factory.createBranchConfiguration(any(), any())).thenReturn(configuration);
+        ProjectBranches branches = mock();
+
+        assertThat(new GithubActionsAutoConfigurer(factory).detectConfiguration(system2, branches)).contains(configuration);
+        verify(factory).createBranchConfiguration("2", branches);
     }
 }
