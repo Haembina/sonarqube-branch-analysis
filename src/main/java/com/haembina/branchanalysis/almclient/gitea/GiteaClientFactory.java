@@ -29,6 +29,7 @@ import org.sonar.api.server.ServerSide;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 
 @ServerSide
@@ -38,8 +39,9 @@ public class GiteaClientFactory {
     private static final int TIMEOUT_MILLISECONDS = 30_000;
     private static final String API_PATH = "/api/v1";
 
-    private final ObjectMapper objectMapper = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .build();
 
     public GiteaClient createClient(Configuration configuration) {
         String url = setting(configuration, GiteaSettings.URL)
