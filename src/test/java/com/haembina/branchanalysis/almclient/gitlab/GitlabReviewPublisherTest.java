@@ -86,6 +86,27 @@ class GitlabReviewPublisherTest {
     }
 
     @Test
+    void removesOwnDraftsAndFallsBackIfAnotherOperationSwapsADraft() throws IOException {
+        when(client.getMergeRequestDraftNotes(1, 2)).thenReturn(List.of()).thenReturn(List.of(new DraftNote(11), new DraftNote(99)));
+        when(client.addMergeRequestDraftNote(eq(1L), eq(2L), any())).thenReturn(new DraftNote(11), new DraftNote(12));
+        assertThat(publisher.publish(client, 1, 2, notes)).isFalse();
+        verify(client).deleteMergeRequestDraftNote(1, 2, 11);
+        verify(client).deleteMergeRequestDraftNote(1, 2, 12);
+        verify(client, never()).deleteMergeRequestDraftNote(1, 2, 99);
+        verify(client, never()).publishMergeRequestDraftNotes(anyLong(), anyLong());
+    }
+
+    @Test
+    void removesOwnDraftsAndRethrowsAnUnexpectedFailure() throws IOException {
+        UnsupportedOperationException failure = new UnsupportedOperationException("unexpected");
+        when(client.addMergeRequestDraftNote(eq(1L), eq(2L), any()))
+                .thenReturn(new DraftNote(11)).thenThrow(failure);
+        assertThatThrownBy(() -> publisher.publish(client, 1, 2, notes)).isSameAs(failure);
+        verify(client).deleteMergeRequestDraftNote(1, 2, 11);
+        verify(client, never()).publishMergeRequestDraftNotes(anyLong(), anyLong());
+    }
+
+    @Test
     void cleansUpAndFallsBackAfterPartialPreparationFailure() throws IOException {
         when(client.addMergeRequestDraftNote(eq(1L), eq(2L), any()))
                 .thenReturn(new DraftNote(11)).thenThrow(new IOException("creation failed"));
