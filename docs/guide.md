@@ -110,6 +110,13 @@ Each is a project setting under General, Branches and Pull Requests:
   posts each new issue as a review comment on its line, once, and resolves its
   thread when the issue is fixed. Off by default.
 
+### GitLab review notifications
+
+- A merge request's new issues go out as one GitLab review, so one
+  notification.
+- While the decorating account holds pending drafts there, each issue posts
+  alone; give decoration its own GitLab account.
+
 ### Decorate branch analyses
 
 With `com.haembina.branchanalysis.branch-decoration.enabled` on, a branch
