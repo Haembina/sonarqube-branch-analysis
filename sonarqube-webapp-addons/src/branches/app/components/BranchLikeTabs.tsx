@@ -21,7 +21,8 @@
 
 import { IconGitBranch, IconPullrequest } from '@sonarsource/echoes-react';
 import { useEffect, useState } from 'react';
-import { ToggleButton, getTabId, getTabPanelId } from '~design-system';
+import { ToggleButton } from '~design-system';
+import { getTabId, getTabPanelId } from '~shared/helpers/tabs';
 import { PullRequest } from '~shared/types/branch-like';
 import {
   getBranchLikeDisplayName,

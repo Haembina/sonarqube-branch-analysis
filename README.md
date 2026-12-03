@@ -51,7 +51,7 @@ A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-bran
 
 | What | mc1arke's plugin | This fork |
 | --- | --- | --- |
-| Community Build | 26.11.0.134175 | 26.11.0.134175 |
+| Community Build | 26.11.0.134175 | 26.12.0.136340 |
 
 </details>
 

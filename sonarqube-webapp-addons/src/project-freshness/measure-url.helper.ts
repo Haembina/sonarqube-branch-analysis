@@ -20,7 +20,7 @@ import { getComponentIssuesUrl } from '~shared/helpers/urls';
 import { MetricKey } from '~shared/types/metrics';
 import { isIssueMeasure, propsToIssueParams } from '~sq-server-commons/components/shared/utils';
 import { getComponentDrilldownUrl } from '~sq-server-commons/helpers/urls';
-import { getComponentSecurityHotspotsUrl } from '~sq-server-commons/sonar-aligned/helpers/urls';
+import { getComponentSecurityHotspotsUrl } from '~sq-server-commons/helpers/hotspots';
 
 const NEW_CODE_PREFIX = 'new_';
 
