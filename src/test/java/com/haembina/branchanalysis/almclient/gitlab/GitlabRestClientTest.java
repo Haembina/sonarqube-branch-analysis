@@ -128,8 +128,8 @@ class GitlabRestClientTest {
                 new BasicNameValuePair("position[base_sha]", "base"),
                 new BasicNameValuePair("position[start_sha]", "start"),
                 new BasicNameValuePair("position[head_sha]", "head"),
-                new BasicNameValuePair("position[position_type]", "text"));
-        assertThat(fields).noneMatch(field -> "body".equals(field.getName()));
+                new BasicNameValuePair("position[position_type]", "text"))
+                .noneMatch(field -> "body".equals(field.getName()));
         assertThat(captor.getValue().getFirstHeader("PRIVATE-TOKEN").getValue()).isEqualTo("token");
     }
 
@@ -145,7 +145,7 @@ class GitlabRestClientTest {
         ArgumentCaptor<HttpUriRequest> captor = ArgumentCaptor.captor();
         verify(closeableHttpClient).execute(captor.capture());
         assertThat(captor.getValue().getMethod()).isEqualTo("POST");
-        assertThat(captor.getValue().getURI().toString()).isEqualTo("http://api.url/projects/123/merge_requests/321/draft_notes/bulk_publish");
+        assertThat(captor.getValue().getURI()).hasToString("http://api.url/projects/123/merge_requests/321/draft_notes/bulk_publish");
     }
 
 }
