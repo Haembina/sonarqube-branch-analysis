@@ -3,8 +3,8 @@
 # SONARQUBE_VERSION and SONARQUBE_DIGEST name one image and change together, as in .env. PLUGIN_VERSION is the
 # jar's version, which the release writes here from package.json; the build names the jar after it and the
 # entrypoint copies it by that name.
-ARG SONARQUBE_VERSION="26.11.0.134175-community"
-ARG SONARQUBE_DIGEST="sha256:65541accbdb92e27fe770fc6ba99988a3dd5a0c71ffafd67f88abfad366996fa"
+ARG SONARQUBE_VERSION="26.12.0.136340-community"
+ARG SONARQUBE_DIGEST="sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6"
 ARG PLUGIN_VERSION="27.4.5"
 ARG WORKDIR="/home/build/project"
 
