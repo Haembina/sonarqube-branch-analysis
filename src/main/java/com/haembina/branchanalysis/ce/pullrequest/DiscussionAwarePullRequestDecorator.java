@@ -70,6 +70,7 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
 
         P pullRequest = getPullRequest(client, almSettingDto, projectAlmSettingDto, analysis);
 
+        List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> uncommentedIssues = List.of();
         if (isInlineCommentsEnabled(projectAlmSettingDto)) {
             U user = getCurrentUser(client);
 
@@ -89,7 +90,7 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
                     pullRequest);
 
             List<String> commitIds = getCommitIdsForPullRequest(client, pullRequest);
-            List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> uncommentedIssues = findIssuesWithoutComments(openSonarqubeIssues,
+            uncommentedIssues = findIssuesWithoutComments(openSonarqubeIssues,
                     commentKeysForOpenComments)
                     .stream()
                     .map(DiscussionAwarePullRequestDecorator::loadScmPathsForIssues)
@@ -97,17 +98,10 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
                     .map(Optional::get)
                     .filter(issue -> isIssueFromCommitInCurrentRequest(issue.getLeft(), commitIds, scmInfoRepository))
                     .toList();
-
-            uncommentedIssues.forEach(issue -> submitCommitNoteForIssue(client,
-                    pullRequest,
-                    issue.getLeft(),
-                    issue.getRight(),
-                    analysis,
-                    reportGenerator.createAnalysisIssueSummary(issue.getLeft(), analysis)));
         }
 
         AnalysisSummary analysisSummary = reportGenerator.createAnalysisSummary(analysis);
-        submitSummaryNote(client, pullRequest, analysis, analysisSummary);
+        submitNewComments(client, pullRequest, analysis, uncommentedIssues, analysisSummary);
         submitPipelineStatus(client, pullRequest, analysis, analysisSummary, projectAlmSettingDto);
 
         DecorationResult.Builder builder = DecorationResult.builder();
@@ -117,6 +111,14 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
 
     protected ReportGenerator getReportGenerator() {
         return reportGenerator;
+    }
+
+    protected void submitNewComments(C client, P pullRequest, AnalysisDetails analysis,
+                                     List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> issues,
+                                     AnalysisSummary analysisSummary) {
+        issues.forEach(issue -> submitCommitNoteForIssue(client, pullRequest, issue.getLeft(), issue.getRight(),
+                analysis, reportGenerator.createAnalysisIssueSummary(issue.getLeft(), analysis)));
+        submitSummaryNote(client, pullRequest, analysis, analysisSummary);
     }
 
     protected abstract boolean isInlineCommentsEnabled(ProjectAlmSettingDto projectAlmSettingDto);

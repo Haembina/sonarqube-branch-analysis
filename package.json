@@ -14,7 +14,7 @@
     "test": "sh gradlew test",
     "test:coverage": "bash scripts/test-ci.sh",
     "test:addons": "node sonarqube-webapp/node_modules/jest/bin/jest.js --config jest.config.cjs --ci",
-    "typecheck:addons": "node sonarqube-webapp/node_modules/typescript/bin/tsc --noEmit -p sonarqube-webapp/libs/sq-server-addons/tsconfig.json",
+    "typecheck:addons": "node sonarqube-webapp/node_modules/@typescript/native/bin/tsc --noEmit -p sonarqube-webapp/libs/sq-server-addons/tsconfig.json",
     "gate": "npm run lint && npm run lint:md"
   },
   "devDependencies": {

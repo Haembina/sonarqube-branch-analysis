@@ -21,6 +21,7 @@ package com.haembina.branchanalysis.ce.pullrequest.gitlab;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,6 +32,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.sonar.api.ce.posttask.QualityGate;
 
 import com.haembina.branchanalysis.almclient.gitlab.model.Discussion;
 import com.haembina.branchanalysis.almclient.gitlab.model.Note;
@@ -237,5 +239,22 @@ class GitlabMergeRequestDecoratorSummaryCommentTest extends GitlabMergeRequestDe
         verify(gitlabClient, never()).addMergeRequestDiscussionNote(anyLong(), anyLong(), any(), any());
         verify(gitlabClient, never()).deleteMergeRequestDiscussionNote(anyLong(), anyLong(), any(), anyLong());
         verify(gitlabClient).getMergeRequestDiscussions(PROJECT_ID, MERGE_REQUEST_IID);
+    }
+
+    @Test
+    void shouldResolveOnlyTheNewPassingSummaryWithoutPublishingAnEmptyReview() throws IOException {
+        when(analysisDetails.getQualityGateStatus()).thenReturn(QualityGate.Status.OK);
+        Note summary = new Note(10, false, sonarqubeUser, "Summary Comment", false, true);
+        when(gitlabClient.getMergeRequestDiscussions(PROJECT_ID, MERGE_REQUEST_IID))
+                .thenReturn(List.of(new Discussion("older-summary", List.of(summary))));
+        when(gitlabClient.addMergeRequestDiscussion(eq(PROJECT_ID), eq(MERGE_REQUEST_IID), any()))
+                .thenReturn(new Discussion("new-summary", List.of(summary)));
+
+        underTest.decorateQualityGateStatus(analysisDetails, almSettingDto, projectAlmSettingDto);
+
+        verify(gitlabClient, never()).getMergeRequestDraftNotes(anyLong(), anyLong());
+        verify(gitlabClient, never()).publishMergeRequestDraftNotes(anyLong(), anyLong());
+        verify(gitlabClient).resolveMergeRequestDiscussion(PROJECT_ID, MERGE_REQUEST_IID, "new-summary");
+        verify(gitlabClient, never()).resolveMergeRequestDiscussion(PROJECT_ID, MERGE_REQUEST_IID, "older-summary");
     }
 }
