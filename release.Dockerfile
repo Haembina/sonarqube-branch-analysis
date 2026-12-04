@@ -4,7 +4,7 @@
 # PLUGIN_VERSION here from package.json.
 ARG SONARQUBE_VERSION="26.12.0.136340-community"
 ARG SONARQUBE_DIGEST="sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6"
-ARG PLUGIN_VERSION="27.4.5"
+ARG PLUGIN_VERSION="27.5.0"
 
 # busybox's unzip unpacks the webapp, so nothing is installed.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS downloader

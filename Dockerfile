@@ -5,7 +5,7 @@
 # entrypoint copies it by that name.
 ARG SONARQUBE_VERSION="26.12.0.136340-community"
 ARG SONARQUBE_DIGEST="sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6"
-ARG PLUGIN_VERSION="27.4.5"
+ARG PLUGIN_VERSION="27.5.0"
 ARG WORKDIR="/home/build/project"
 
 # The Gradle the wrapper pins, on the JDK gradle-daemon-jvm.properties names, running the suite before it packages the jar.

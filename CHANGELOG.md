@@ -6,6 +6,17 @@ This file is written by `npm run release`, never by hand. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## 27.5.0 (2026-12-04)
+
+### Features
+
+* branch analysis runs on SonarQube Community Build 26.12
+* publish new GitLab inline issues as one review, one notification each
+
+### Bug Fixes
+
+* the Docker images start from SonarQube Community Build 26.12
+
 ## 27.4.5 (2026-11-28)
 
 ### Bug Fixes
