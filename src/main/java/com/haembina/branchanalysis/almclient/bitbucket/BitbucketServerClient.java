@@ -19,24 +19,23 @@
  */
 package com.haembina.branchanalysis.almclient.bitbucket;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.bitbucket.model.AnnotationUploadLimit;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BuildStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsReport;
-import com.haembina.branchanalysis.almclient.bitbucket.model.DataValue;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Link;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportData;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Repository;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.Annotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.BitbucketServerConfiguration;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.CreateAnnotationsRequest;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.CreateReportRequest;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ErrorResponse;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ServerProperties;
+import com.haembina.branchanalysis.almclient.JsonResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.AnnotationUploadLimit;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.DataValue;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.Link;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportData;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
+import com.haembina.branchanalysis.almclient.bitbucket.server.Annotation;
+import com.haembina.branchanalysis.almclient.bitbucket.server.BitbucketServerConfiguration;
+import com.haembina.branchanalysis.almclient.bitbucket.server.CreateAnnotationsRequest;
+import com.haembina.branchanalysis.almclient.bitbucket.server.CreateReportRequest;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ErrorResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ServerProperties;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -60,6 +59,7 @@ import static java.lang.String.format;
 class BitbucketServerClient implements BitbucketClient {
     private static final Logger LOGGER = LoggerFactory.getLogger(BitbucketServerClient.class);
     private static final MediaType APPLICATION_JSON_MEDIA_TYPE = MediaType.get("application/json");
+    private static final String API_NAME = "Bitbucket Server";
     private static final String TITLE = "SonarQube";
     private static final String REPORTER = "SonarQube";
     private static final String LINK_TEXT = "Go to SonarQube";
@@ -67,12 +67,12 @@ class BitbucketServerClient implements BitbucketClient {
     private static final String NO_CHECK_HEADER_VALUE = "no-check";
 
     private final BitbucketServerConfiguration config;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final OkHttpClient okHttpClient;
 
-    BitbucketServerClient(BitbucketServerConfiguration config, ObjectMapper objectMapper, OkHttpClient okHttpClient) {
+    BitbucketServerClient(BitbucketServerConfiguration config, JsonMapper jsonMapper, OkHttpClient okHttpClient) {
         this.config = config;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.okHttpClient = okHttpClient;
     }
 
@@ -121,7 +121,7 @@ class BitbucketServerClient implements BitbucketClient {
         Set<Annotation> annotationSet = annotations.stream().map(Annotation.class::cast).collect(Collectors.toSet());
         CreateAnnotationsRequest request = new CreateAnnotationsRequest(annotationSet);
         Request req = new Request.Builder()
-                .post(RequestBody.create(objectMapper.writeValueAsString(request), APPLICATION_JSON_MEDIA_TYPE))
+                .post(RequestBody.create(jsonMapper.writeValueAsString(request), APPLICATION_JSON_MEDIA_TYPE))
                 .url(format("%s/rest/insights/1.0/projects/%s/repos/%s/commits/%s/reports/%s/annotations", config.getUrl(), config.getProject(), config.getRepository(), commit, reportKey))
                 .build();
         try (Response response = okHttpClient.newCall(req).execute()) {
@@ -136,7 +136,7 @@ class BitbucketServerClient implements BitbucketClient {
 
     @Override
     public void uploadReport(String commit, CodeInsightsReport codeInsightReport, String reportKey) throws IOException {
-        String body = objectMapper.writeValueAsString(codeInsightReport);
+        String body = jsonMapper.writeValueAsString(codeInsightReport);
         Request req = new Request.Builder()
                 .put(RequestBody.create(body, APPLICATION_JSON_MEDIA_TYPE))
                 .url(format("%s/rest/insights/1.0/projects/%s/repos/%s/commits/%s/reports/%s", config.getUrl(), config.getProject(), config.getRepository(), commit, reportKey))
@@ -185,8 +185,7 @@ class BitbucketServerClient implements BitbucketClient {
             validate(response);
 
             try (ResponseBody responseBody = response.body()) {
-                return objectMapper.reader().forType(Repository.class)
-                        .readValue(responseBody.string());
+                return readResponse(responseBody, Repository.class);
             }
         }
     }
@@ -194,7 +193,7 @@ class BitbucketServerClient implements BitbucketClient {
     @Override
     public void submitBuildStatus(String commitSha, BuildStatus buildStatus) throws IOException {
         Request req = new Request.Builder()
-                .post(RequestBody.create(objectMapper.writeValueAsString(buildStatus), APPLICATION_JSON_MEDIA_TYPE))
+                .post(RequestBody.create(jsonMapper.writeValueAsString(buildStatus), APPLICATION_JSON_MEDIA_TYPE))
                 .url(format("%s/rest/api/1.0/projects/%s/repos/%s/commits/%s/builds", config.getUrl(), config.getProject(), config.getRepository(), commitSha))
                 .build();
 
@@ -221,8 +220,7 @@ class BitbucketServerClient implements BitbucketClient {
             validate(response);
 
             try (ResponseBody responseBody = response.body()) {
-                return objectMapper.reader().forType(ServerProperties.class)
-                        .readValue(responseBody.string());
+                return readResponse(responseBody, ServerProperties.class);
             }
         }
     }
@@ -230,7 +228,7 @@ class BitbucketServerClient implements BitbucketClient {
     @Override
     public ChangeRequestState retrievePullRequestState(String pullRequestId) throws IOException {
         JsonNode pullRequest = readTree(format("%s/rest/api/1.0/projects/%s/repos/%s/pull-requests/%s", config.getUrl(), config.getProject(), config.getRepository(), pullRequestId));
-        if ("OPEN".equals(pullRequest.path("state").asText())) {
+        if ("OPEN".equals(pullRequest.path("state").asString())) {
             return ChangeRequestState.OPEN;
         }
         return ChangeRequestState.closedAtMillis(pullRequest.path("closedDate").asLong());
@@ -241,8 +239,8 @@ class BitbucketServerClient implements BitbucketClient {
         JsonNode branches = readTree(format("%s/rest/api/1.0/projects/%s/repos/%s/branches?filterText=%s", config.getUrl(), config.getProject(), config.getRepository(),
             URLEncoder.encode(branch, StandardCharsets.UTF_8)));
         for (JsonNode candidate : branches.path("values")) {
-            if (branch.equals(candidate.path("displayId").asText())) {
-                return Optional.of(candidate.path("latestCommit").asText());
+            if (branch.equals(candidate.path("displayId").asString())) {
+                return Optional.of(candidate.path("latestCommit").asString());
             }
         }
         return Optional.empty();
@@ -258,17 +256,22 @@ class BitbucketServerClient implements BitbucketClient {
             validate(response);
 
             try (ResponseBody responseBody = response.body()) {
-                return objectMapper.readTree(responseBody.string());
+                String json = responseBody.string();
+                return JsonResponse.read(API_NAME, () -> jsonMapper.readTree(json));
             }
         }
+    }
+
+    private <T> T readResponse(ResponseBody responseBody, Class<T> type) throws IOException {
+        String json = responseBody.string();
+        return JsonResponse.read(API_NAME, () -> jsonMapper.reader().forType(type).readValue(json));
     }
 
     void validate(Response response) throws IOException {
         if (!response.isSuccessful()) {
             ErrorResponse errors;
             try (ResponseBody responseBody = response.body()) {
-                errors = objectMapper.reader().forType(ErrorResponse.class)
-                        .readValue(responseBody.string());
+                errors = readResponse(responseBody, ErrorResponse.class);
             }
             throw new BitbucketException(response.code(), errors);
         }

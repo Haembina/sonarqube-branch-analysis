@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,10 +41,12 @@ import org.apache.http.HttpEntity;
 import org.apache.http.HttpEntityEnclosingRequest;
 import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.client.methods.HttpPut;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.message.BasicHeader;
+import org.apache.http.util.EntityUtils;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,13 +57,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitlab.model.Commit;
-import com.haembina.branchanalysis.almclient.gitlab.model.Discussion;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.Note;
-import com.haembina.branchanalysis.almclient.gitlab.model.PipelineStatus;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -72,7 +70,7 @@ class GitlabRestClientResponseTest {
 
     private final CloseableHttpClient httpClient = mock();
     private final LinkHeaderReader linkHeaderReader = mock();
-    private final GitlabRestClient underTest = new GitlabRestClient("http://gitlab.test/api/v4", "token", linkHeaderReader, new ObjectMapper(), () -> httpClient);
+    private final GitlabRestClient underTest = new GitlabRestClient("http://gitlab.test/api/v4", "token", linkHeaderReader, new JsonMapper(), () -> httpClient);
     private final Logger clientLogger = (Logger) LoggerFactory.getLogger(GitlabRestClient.class);
     private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
     private Level previousLevel;
@@ -311,5 +309,44 @@ class GitlabRestClientResponseTest {
         assertThatThrownBy(() -> underTest.getBranchHead("group/project", "main"))
                 .isExactlyInstanceOf(IllegalStateException.class)
                 .hasMessage("An unexpected response code was returned from the Gitlab API - Expected: 200, Got: 500");
+    }
+
+    @Test
+    void shouldThrowAnIoExceptionWhenAResponseIsNotJson() throws IOException {
+        CloseableHttpResponse response = json("<html>");
+        when(httpClient.execute(any())).thenReturn(response);
+
+        assertThatThrownBy(underTest::getCurrentUser).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the GitLab response: ");
+        assertThatThrownBy(() -> underTest.getMergeRequestCommits(1, 2)).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the GitLab response: ");
+        assertThatThrownBy(() -> underTest.getBranchHead("group/project", "main")).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the GitLab response: ");
+    }
+
+    @Test
+    void shouldEditADiscussionNote() throws IOException {
+        CloseableHttpResponse response = response(200, null);
+        when(httpClient.execute(any())).thenReturn(response);
+
+        underTest.editMergeRequestDiscussionNote(1, 2, "discussion", 3, "new summary");
+
+        ArgumentCaptor<HttpPut> request = ArgumentCaptor.captor();
+        verify(httpClient).execute(request.capture());
+        assertThat(request.getValue().getURI().getPath()).endsWith("/projects/1/merge_requests/2/discussions/discussion/notes/3");
+        assertThat(EntityUtils.toString(request.getValue().getEntity())).isEqualTo("body=new+summary");
+    }
+
+    @Test
+    void shouldResolveAndReopenADiscussion() throws IOException {
+        CloseableHttpResponse response = response(200, null);
+        when(httpClient.execute(any())).thenReturn(response);
+
+        underTest.resolveMergeRequestDiscussion(1, 2, "discussion");
+        underTest.reopenMergeRequestDiscussion(1, 2, "discussion");
+
+        ArgumentCaptor<HttpPut> request = ArgumentCaptor.captor();
+        verify(httpClient, times(2)).execute(request.capture());
+        assertThat(request.getAllValues()).extracting(put -> put.getURI().getQuery()).containsExactly("resolved=true", "resolved=false");
     }
 }

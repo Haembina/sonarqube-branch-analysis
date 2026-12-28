@@ -18,7 +18,6 @@
  */
 package com.haembina.branchanalysis.server.pullrequest.ws.support;
 
-import com.haembina.branchanalysis.server.pullrequest.ws.support.action.SupportWsAction;
 import org.junit.jupiter.api.Test;
 import org.sonar.api.server.ws.WebService;
 

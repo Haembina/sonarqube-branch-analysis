@@ -44,14 +44,14 @@ Restores the branch and pull request pages the Community Build's webapp dropped.
 
 ## What this fork adds
 
-A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin), compared at [05aeab9](https://github.com/mc1arke/sonarqube-community-branch-plugin/commit/05aeab97dead6de9ce61af15e362ca6dcc0f0ca8).
+A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-branch-plugin), compared at [be69d47](https://github.com/mc1arke/sonarqube-community-branch-plugin/commit/be69d47fe2f44cb7e50c8f14b8aa21d8b4db8d08).
 
 <details open>
 <summary><b>SonarQube</b></summary>
 
 | What | mc1arke's plugin | This fork |
 | --- | --- | --- |
-| Community Build | 26.11.0.134175 | 26.12.0.136340 |
+| Community Build | 26.12.0.136340 | 26.12.0.136340 |
 
 </details>
 
@@ -71,7 +71,7 @@ A fork of [mc1arke's plugin](https://github.com/mc1arke/sonarqube-community-bran
 | What | mc1arke's plugin | This fork |
 | --- | --- | --- |
 | GitHub issues | Check run annotations | Optionally a line comment per new issue, resolved once fixed |
-| Summary comment | Reposted each analysis | Edited in place; optionally skipped on a clean pass |
+| Summary comment | Reposted each analysis | Reposted or edited in place, set for all platforms or per platform; optionally skipped on a clean pass |
 | Branch quality gate | Pull requests only | Optionally a GitHub check run or GitLab commit status per branch |
 | Gitea and Forgejo | Unsupported | A commit status and a summary comment |
 
@@ -191,7 +191,7 @@ extraVolumeMounts:
     mountPath: /opt/sonarqube/web
 extraInitContainers:
   - name: download-webapp
-    image: busybox:1.37
+    image: busybox:1.38
     volumeMounts:
       - name: webapp
         mountPath: /web
@@ -223,7 +223,8 @@ extraInitContainers:
 ```text
 .
 ├── .devcontainer/            Dev container on CI's image
-├── .github/                  Workflows and Renovate settings
+├── .github/                  Workflows, the shell scripts a mutation run
+│                             changes, and Renovate settings
 ├── .vscode/                  Editor settings and extensions
 ├── LICENSES/                 License texts, by SPDX identifier
 ├── config/                   CodeNarc rules for the Gradle scripts

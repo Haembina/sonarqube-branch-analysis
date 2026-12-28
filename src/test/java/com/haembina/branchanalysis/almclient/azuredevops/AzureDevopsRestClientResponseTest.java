@@ -40,6 +40,7 @@ import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.util.EntityUtils;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
@@ -48,18 +49,18 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CommentThread;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Commit;
-import com.haembina.branchanalysis.almclient.azuredevops.model.enums.CommentThreadStatus;
-import com.haembina.branchanalysis.almclient.azuredevops.model.enums.CommentType;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThread;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThreadStatus;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentType;
 
 /** What each call sends to Azure DevOps and what it reads back from the JSON the service answers with. */
 class AzureDevopsRestClientResponseTest {
 
     private final CloseableHttpClient httpClient = mock();
-    private final AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "token", new ObjectMapper(), () -> httpClient);
+    private final AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "token", new JsonMapper(), () -> httpClient);
 
     private void respond(int status, HttpEntity entity) throws IOException {
         StatusLine statusLine = mock();
@@ -207,5 +208,37 @@ class AzureDevopsRestClientResponseTest {
         respondWithJson("{\"value\":[{\"name\":\"refs/heads/gone-too\",\"objectId\":\"other\"}]}");
 
         assertThat(underTest.retrieveBranchHead("prj", "repo", "gone")).isEmpty();
+    }
+
+    @Test
+    void shouldThrowAnIoExceptionWhenAResponseIsNotJson() throws IOException {
+        respondWithJson("<html>");
+
+        assertThatThrownBy(() -> underTest.getRepository("prj", "repo")).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Azure DevOps response: ");
+    }
+
+    @Test
+    void shouldEditAThreadComment() throws IOException {
+        respond(200, null);
+
+        underTest.editPullRequestThreadComment("prj", "repo", 5, 7, 9, new CreateCommentRequest("new summary"));
+
+        RequestBuilder request = sentRequest();
+        assertThat(request.getMethod()).isEqualTo("PATCH");
+        assertThat(request.getUri()).isEqualTo(URI.create("http://test.url/prj/_apis/git/repositories/repo/pullRequests/5/threads/7/comments/9?api-version=4.1"));
+        assertThat(EntityUtils.toString(request.getEntity())).contains("new summary");
+    }
+
+    @Test
+    void shouldReopenAThread() throws IOException {
+        respond(200, null);
+
+        underTest.reopenPullRequestThread("prj", "repo", 5, 7);
+
+        RequestBuilder request = sentRequest();
+        assertThat(request.getMethod()).isEqualTo("PATCH");
+        assertThat(request.getUri()).isEqualTo(URI.create("http://test.url/prj/_apis/git/repositories/repo/pullRequests/5/threads/7?api-version=4.1"));
+        assertThat(EntityUtils.toString(request.getEntity())).containsIgnoringCase("active");
     }
 }

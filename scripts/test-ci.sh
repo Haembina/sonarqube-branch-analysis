@@ -7,7 +7,7 @@
 # This is `npm run test:coverage`.
 #
 # The addons' suite runs inside SonarSource's sonarqube-webapp workspace, so this prepares it with
-# fetch-webapp.sh and builds sq-server once, because the workspace's Jest setup reads the Nx project graph
+# build-webapp.sh, which builds sq-server once because the workspace's Jest setup reads the Nx project graph
 # that build writes. Without Java 21 or Node on the PATH, it cannot start.
 set -euo pipefail
 
@@ -16,10 +16,7 @@ cd "${root}"
 
 sh gradlew test jacocoTestCoverageVerification
 
-export NX_DAEMON=false
-
-bash scripts/fetch-webapp.sh
-(cd sonarqube-webapp && "${root}/node_modules/.bin/corepack" yarn nx run sq-server:build)
+bash scripts/build-webapp.sh
 
 npm run test:addons
 

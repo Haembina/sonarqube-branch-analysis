@@ -20,14 +20,11 @@
 package com.haembina.branchanalysis.almclient.azuredevops;
 
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CommentThread;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Commit;
-import com.haembina.branchanalysis.almclient.azuredevops.model.ConnectionData;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CreateCommentRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CreateCommentThreadRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.GitPullRequestStatus;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Repository;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThread;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentThreadRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.status.GitPullRequestStatus;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequest;
 
 import java.io.IOException;
 import java.util.List;
@@ -48,6 +45,10 @@ public interface AzureDevopsClient {
     void addCommentToThread(String projectName, String repositoryName, int pullRequestId, int threadId, CreateCommentRequest comment) throws IOException;
 
     void resolvePullRequestThread(String projectName, String repositoryName, int pullRequestId, int threadId) throws IOException;
+
+    void reopenPullRequestThread(String projectName, String repositoryName, int pullRequestId, int threadId) throws IOException;
+
+    void editPullRequestThreadComment(String projectName, String repositoryName, int pullRequestId, int threadId, int commentId, CreateCommentRequest comment) throws IOException;
 
     void submitPullRequestStatus(String projectName, String repositoryName, int pullRequestId, GitPullRequestStatus status) throws IOException;
 

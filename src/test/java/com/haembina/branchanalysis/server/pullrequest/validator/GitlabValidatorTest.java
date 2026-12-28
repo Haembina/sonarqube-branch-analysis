@@ -22,7 +22,7 @@ package com.haembina.branchanalysis.server.pullrequest.validator;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 import com.haembina.branchanalysis.almclient.gitlab.GitlabClient;
 import com.haembina.branchanalysis.almclient.gitlab.GitlabClientFactory;
-import com.haembina.branchanalysis.almclient.gitlab.model.Project;
+import com.haembina.branchanalysis.almclient.gitlab.Project;
 import org.assertj.core.api.Condition;
 import org.junit.jupiter.api.Test;
 import org.sonar.db.alm.setting.ALM;

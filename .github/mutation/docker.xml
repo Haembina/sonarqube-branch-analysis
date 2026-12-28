@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <files>
+    <file>docker/branch-analysis-entrypoint.sh</file>
+    <file>docker/check-release-image.sh</file>
+    <file>docker/push-release-image.sh</file>
+  </files>
+  <commands>
+    <command timeout="30">timeout 20 sh docker/test-branch-analysis-entrypoint.sh</command>
+    <command timeout="30">timeout 20 sh docker/test-check-release-image.sh</command>
+    <command timeout="30">timeout 20 sh docker/test-push-release-image.sh</command>
+  </commands>
+</mutations>

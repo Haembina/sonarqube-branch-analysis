@@ -19,18 +19,15 @@
  */
 package com.haembina.branchanalysis.almclient.bitbucket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.haembina.branchanalysis.almclient.bitbucket.model.AnnotationUploadLimit;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BitbucketConfiguration;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BuildStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsReport;
-import com.haembina.branchanalysis.almclient.bitbucket.model.DataValue;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CloudLink;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.cloud.CloudAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.cloud.CloudCreateReportRequest;
+import tools.jackson.databind.json.JsonMapper;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.AnnotationUploadLimit;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.DataValue;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CloudLink;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
+import com.haembina.branchanalysis.almclient.bitbucket.cloud.CloudAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.cloud.CloudCreateReportRequest;
 import com.google.common.collect.Sets;
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
@@ -65,7 +62,7 @@ import static org.mockito.internal.verification.VerificationModeFactory.times;
 
 class BitbucketCloudClientUnitTest {
 
-    private final ObjectMapper mapper = mock();
+    private final JsonMapper mapper = mock();
     private final OkHttpClient client = mock();
     private final BitbucketCloudClient underTest = new BitbucketCloudClient(mapper, client, new BitbucketConfiguration("project", "repository"));
 
@@ -254,7 +251,7 @@ class BitbucketCloudClientUnitTest {
         CodeInsightsReport report = underTest.createCodeInsightsReport(new ArrayList<>(), "reportDescription",
             Instant.parse("2026-09-26T12:34:56.789Z"), "dashboardUrl", "logoUrl", ReportStatus.PASSED);
 
-        String json = JsonMapper.builder().findAndAddModules().build().writeValueAsString(report);
+        String json = new JsonMapper().writeValueAsString(report);
 
         assertThat(json).contains("\"created_on\":\"2026-09-26T12:34:56+0000\"");
     }

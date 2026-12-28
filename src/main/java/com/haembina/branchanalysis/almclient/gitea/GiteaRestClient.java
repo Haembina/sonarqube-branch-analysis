@@ -25,12 +25,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.client.methods.HttpDelete;
 import org.apache.http.client.methods.HttpEntityEnclosingRequestBase;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPatch;
@@ -41,26 +43,23 @@ import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.util.EntityUtils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitea.model.Comment;
-import com.haembina.branchanalysis.almclient.gitea.model.CommitStatus;
-import com.haembina.branchanalysis.almclient.gitea.model.PullRequest;
-import com.haembina.branchanalysis.almclient.gitea.model.User;
+import com.haembina.branchanalysis.almclient.JsonResponse;
 
 class GiteaRestClient implements GiteaClient {
 
     private final String apiUrl;
     private final String token;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final Supplier<CloseableHttpClient> httpClientFactory;
 
-    GiteaRestClient(String apiUrl, String token, ObjectMapper objectMapper, Supplier<CloseableHttpClient> httpClientFactory) {
+    GiteaRestClient(String apiUrl, String token, JsonMapper jsonMapper, Supplier<CloseableHttpClient> httpClientFactory) {
         this.apiUrl = apiUrl;
         this.token = token;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.httpClientFactory = httpClientFactory;
     }
 
@@ -90,6 +89,11 @@ class GiteaRestClient implements GiteaClient {
     }
 
     @Override
+    public void deleteComment(String repository, long commentId) throws IOException {
+        execute(new HttpDelete(repositoryUrl(repository) + "/issues/comments/" + commentId), HttpStatus.SC_NO_CONTENT, entity -> null);
+    }
+
+    @Override
     public void setCommitStatus(String repository, String sha, CommitStatus status) throws IOException {
         send(new HttpPost(repositoryUrl(repository) + "/statuses/" + sha), status, HttpStatus.SC_CREATED);
     }
@@ -97,10 +101,10 @@ class GiteaRestClient implements GiteaClient {
     @Override
     public ChangeRequestState getPullRequestState(String repository, long index) throws IOException {
         JsonNode pullRequest = read(new HttpGet(repositoryUrl(repository) + "/pulls/" + index), new TypeReference<>() {});
-        if ("open".equals(pullRequest.path("state").asText())) {
+        if ("open".equals(pullRequest.path("state").asString())) {
             return ChangeRequestState.OPEN;
         }
-        return ChangeRequestState.closedAt(pullRequest.path("merged_at").asText(null), pullRequest.path("closed_at").asText(null));
+        return ChangeRequestState.closedAt(pullRequest.path("merged_at").asString(null), pullRequest.path("closed_at").asString(null));
     }
 
     @Override
@@ -110,8 +114,8 @@ class GiteaRestClient implements GiteaClient {
             if (response.getStatusLine().getStatusCode() == HttpStatus.SC_NOT_FOUND) {
                 return Optional.empty();
             }
-            JsonNode body = objectMapper.readTree(EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8));
-            return Optional.of(body.path("commit").path("id").asText());
+            JsonNode body = parse(response.getEntity(), jsonMapper::readTree);
+            return Optional.of(body.path("commit").path("id").asString());
         });
     }
 
@@ -121,11 +125,16 @@ class GiteaRestClient implements GiteaClient {
 
     private <T> T read(HttpRequestBase request, TypeReference<T> type) throws IOException {
         return execute(request, HttpStatus.SC_OK,
-                entity -> objectMapper.readValue(EntityUtils.toString(entity, StandardCharsets.UTF_8), type));
+                entity -> parse(entity, json -> jsonMapper.readValue(json, type)));
+    }
+
+    private static <T> T parse(HttpEntity entity, Function<String, T> parser) throws IOException {
+        String json = EntityUtils.toString(entity, StandardCharsets.UTF_8);
+        return JsonResponse.read("Gitea", () -> parser.apply(json));
     }
 
     private void send(HttpEntityEnclosingRequestBase request, Object payload, int expectedStatus) throws IOException {
-        request.setEntity(new StringEntity(objectMapper.writeValueAsString(payload), ContentType.APPLICATION_JSON));
+        request.setEntity(new StringEntity(jsonMapper.writeValueAsString(payload), ContentType.APPLICATION_JSON));
         execute(request, expectedStatus, entity -> null);
     }
 

@@ -21,22 +21,20 @@ package com.haembina.branchanalysis.almclient.bitbucket;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.bitbucket.model.AnnotationUploadLimit;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BitbucketConfiguration;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BuildStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsReport;
-import com.haembina.branchanalysis.almclient.bitbucket.model.DataValue;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CloudLink;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportData;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Repository;
-import com.haembina.branchanalysis.almclient.bitbucket.model.cloud.CloudAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.cloud.CloudCreateReportRequest;
+import com.haembina.branchanalysis.almclient.JsonResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.AnnotationUploadLimit;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.DataValue;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CloudLink;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportData;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
+import com.haembina.branchanalysis.almclient.bitbucket.cloud.CloudAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.cloud.CloudCreateReportRequest;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -62,22 +60,23 @@ class BitbucketCloudClient implements BitbucketClient {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BitbucketCloudClient.class);
     private static final MediaType APPLICATION_JSON_MEDIA_TYPE = MediaType.get("application/json");
+    private static final String API_NAME = "Bitbucket Cloud";
     private static final String TITLE = "SonarQube";
     private static final String REPORTER = "SonarQube";
     private static final String LINK_TEXT = "Go to SonarQube";
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final OkHttpClient okHttpClient;
     private final BitbucketConfiguration bitbucketConfiguration;
 
 
-    BitbucketCloudClient(ObjectMapper objectMapper, OkHttpClient okHttpClient, BitbucketConfiguration bitbucketConfiguration) {
-        this.objectMapper = objectMapper;
+    BitbucketCloudClient(JsonMapper jsonMapper, OkHttpClient okHttpClient, BitbucketConfiguration bitbucketConfiguration) {
+        this.jsonMapper = jsonMapper;
         this.okHttpClient = okHttpClient;
         this.bitbucketConfiguration = bitbucketConfiguration;
     }
 
-    static String negotiateBearerToken(String clientId, String clientSecret, ObjectMapper objectMapper, OkHttpClient okHttpClient) {
+    static String negotiateBearerToken(String clientId, String clientSecret, JsonMapper jsonMapper, OkHttpClient okHttpClient) {
         Request request = new Request.Builder()
                 .header("Authorization", "Basic " + Base64.getEncoder().encodeToString((clientId + ":" + clientSecret).getBytes(StandardCharsets.UTF_8)))
                 .url("https://bitbucket.org/site/oauth2/access_token")
@@ -85,8 +84,8 @@ class BitbucketCloudClient implements BitbucketClient {
                 .build();
 
         try (Response response = okHttpClient.newCall(request).execute()) {
-            BitbucketCloudClient.AuthToken authToken = objectMapper.readValue(response.body().string(), BitbucketCloudClient.AuthToken.class);
-            return authToken.getAccessToken();
+            String json = response.body().string();
+            return JsonResponse.read(API_NAME, () -> jsonMapper.readValue(json, BitbucketCloudClient.AuthToken.class)).getAccessToken();
         } catch (IOException ex) {
             throw new IllegalStateException("Could not retrieve bearer token", ex);
         }
@@ -135,15 +134,15 @@ class BitbucketCloudClient implements BitbucketClient {
         }
 
         Request req = new Request.Builder()
-                .post(RequestBody.create(objectMapper.writeValueAsString(annotations), APPLICATION_JSON_MEDIA_TYPE))
+                .post(RequestBody.create(jsonMapper.writeValueAsString(annotations), APPLICATION_JSON_MEDIA_TYPE))
                 .url(format("https://api.bitbucket.org/2.0/repositories/%s/%s/commit/%s/reports/%s/annotations", bitbucketConfiguration.getProject(), bitbucketConfiguration.getRepository(), commit, reportKey))
                 .build();
 
         LOGGER.info("Creating annotations on bitbucket cloud");
         LOGGER.atDebug().setMessage("Create annotations: {}").addArgument(() -> {
             try {
-                return objectMapper.writeValueAsString(annotations);
-            } catch (JsonProcessingException e) {
+                return jsonMapper.writeValueAsString(annotations);
+            } catch (JacksonException e) {
                 return "An error occurred whilst converting annotations to JSON: " + e.getClass().getName() + ": " + e.getMessage();
             }
         }).log();
@@ -164,7 +163,7 @@ class BitbucketCloudClient implements BitbucketClient {
         deleteExistingReport(commit, reportKey);
 
         String targetUrl = format("https://api.bitbucket.org/2.0/repositories/%s/%s/commit/%s/reports/%s", bitbucketConfiguration.getProject(), bitbucketConfiguration.getRepository(), commit, reportKey);
-        String body = objectMapper.writeValueAsString(codeInsightReport);
+        String body = jsonMapper.writeValueAsString(codeInsightReport);
         Request req = new Request.Builder()
                 .put(RequestBody.create(body, APPLICATION_JSON_MEDIA_TYPE))
                 .url(targetUrl)
@@ -197,15 +196,15 @@ class BitbucketCloudClient implements BitbucketClient {
         try (Response response = okHttpClient.newCall(req).execute()) {
             validate(response);
 
-            return objectMapper.reader().forType(Repository.class)
-                    .readValue(response.body().string());
+            String json = response.body().string();
+            return JsonResponse.read(API_NAME, () -> jsonMapper.reader().forType(Repository.class).readValue(json));
         }
     }
 
     @Override
     public void submitBuildStatus(String commitSha, BuildStatus buildStatus) throws IOException {
         Request req = new Request.Builder()
-                .post(RequestBody.create(objectMapper.writeValueAsString(buildStatus), APPLICATION_JSON_MEDIA_TYPE))
+                .post(RequestBody.create(jsonMapper.writeValueAsString(buildStatus), APPLICATION_JSON_MEDIA_TYPE))
                 .url(format("https://api.bitbucket.org/2.0/repositories/%s/%s/commit/%s/statuses/build", bitbucketConfiguration.getProject(), bitbucketConfiguration.getRepository(), commitSha))
                 .build();
 
@@ -243,10 +242,10 @@ class BitbucketCloudClient implements BitbucketClient {
                 .build();
         try (Response response = okHttpClient.newCall(req).execute()) {
             validate(response);
-            JsonNode pullRequest = objectMapper.readTree(response.body().string());
-            return "OPEN".equals(pullRequest.path("state").asText())
+            JsonNode pullRequest = readTree(response);
+            return "OPEN".equals(pullRequest.path("state").asString())
                 ? ChangeRequestState.OPEN
-                : ChangeRequestState.closedAt(pullRequest.path("updated_on").asText(null));
+                : ChangeRequestState.closedAt(pullRequest.path("updated_on").asString(null));
         }
     }
 
@@ -264,7 +263,12 @@ class BitbucketCloudClient implements BitbucketClient {
 
     private String branchHash(Response response) throws IOException {
         validate(response);
-        return objectMapper.readTree(response.body().string()).path("target").path("hash").asText();
+        return readTree(response).path("target").path("hash").asString();
+    }
+
+    private JsonNode readTree(Response response) throws IOException {
+        String json = response.body().string();
+        return JsonResponse.read(API_NAME, () -> jsonMapper.readTree(json));
     }
 
     void validate(Response response) throws IOException {

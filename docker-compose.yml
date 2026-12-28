@@ -23,7 +23,9 @@ services:
       - sonarqube_conf:/opt/sonarqube/conf
       - sonarqube_data:/opt/sonarqube/data
   db:
-    image: postgres:16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f
+    image: postgres:19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+    entrypoint: [ "bash", "/usr/local/bin/refuse-unupgraded-postgres.sh" ]
+    command: [ "postgres" ]
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U sonar" ]
       interval: 10s
@@ -32,12 +34,39 @@ services:
     hostname: db
     networks:
       - sonarnet
-    environment:
+    environment: &postgres-environment
       - POSTGRES_USER=sonar
       - POSTGRES_PASSWORD=sonar
     volumes:
       - postgresql:/var/lib/postgresql
+      - postgresql_data:/var/lib/postgresql-16:ro
+      - ./docker/refuse-unupgraded-postgres.sh:/usr/local/bin/refuse-unupgraded-postgres.sh:ro
+  db-16:
+    profiles: [ "upgrade" ]
+    image: postgres:16@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U sonar" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sonarnet
+    environment: *postgres-environment
+    volumes:
       - postgresql_data:/var/lib/postgresql/data
+  db-upgrade:
+    profiles: [ "upgrade" ]
+    image: postgres:19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+    entrypoint: [ "bash", "/usr/local/bin/upgrade-postgres.sh" ]
+    depends_on:
+      db-16:
+        condition: service_healthy
+    networks:
+      - sonarnet
+    environment: *postgres-environment
+    volumes:
+      - postgresql:/var/lib/postgresql
+      - ./docker/upgrade-postgres.sh:/usr/local/bin/upgrade-postgres.sh:ro
 
 volumes:
   sonarqube_conf: {}

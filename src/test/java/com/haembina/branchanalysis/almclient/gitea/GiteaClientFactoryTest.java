@@ -33,7 +33,6 @@ import org.sonar.api.config.internal.MapSettings;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.haembina.branchanalysis.InvalidConfigurationException;
-import com.haembina.branchanalysis.almclient.gitea.model.User;
 
 class GiteaClientFactoryTest {
 
@@ -78,5 +77,15 @@ class GiteaClientFactoryTest {
                 .isInstanceOfSatisfying(InvalidConfigurationException.class,
                         ex -> assertThat(ex.getScope()).isEqualTo(InvalidConfigurationException.Scope.GLOBAL))
                 .hasMessage("Gitea access token must be specified");
+    }
+
+    @Test
+    void readsAnAbsentNumberAsZero() throws IOException {
+        wireMockExtension.stubFor(get(urlEqualTo("/api/v1/user")).willReturn(okJson("{\"login\": \"sonarqube\"}")));
+        MapSettings settings = new MapSettings()
+                .setProperty(GiteaSettings.URL, wireMockExtension.baseUrl())
+                .setProperty(GiteaSettings.TOKEN, "secret");
+
+        assertThat(underTest.createClient(settings.asConfig()).getCurrentUser()).isEqualTo(new User(0, "sonarqube"));
     }
 }

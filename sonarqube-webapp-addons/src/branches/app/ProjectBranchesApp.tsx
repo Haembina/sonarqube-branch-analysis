@@ -25,8 +25,8 @@ import { ProjectPageTemplate } from '~shared/components/pages/ProjectPageTemplat
 import withComponentContext from '~sq-server-commons/context/componentContext/withComponentContext';
 import { withBranchLikes } from '~sq-server-commons/queries/branch';
 import { Component } from '~sq-server-commons/types/types';
-import BranchLikeTabs from './components/BranchLikeTabs';
-import LifetimeInformation from './components/LifetimeInformation';
+import BranchLikeTabs from './BranchLikeTabs';
+import LifetimeInformation from './LifetimeInformation';
 
 export interface ProjectBranchesAppProps {
   component: Component;

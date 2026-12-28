@@ -18,6 +18,7 @@
  *
  */
 import org.gradle.api.GradleException
+import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
     id('java')
@@ -56,16 +57,13 @@ java.targetCompatibility = JavaVersion.VERSION_21
 configurations {
     zip
     customTestRuntime
+    mockitoAgent
+    testImplementation.extendsFrom(mockitoAgent)
 }
 
 compileJava {
     options.compilerArgs += '-proc:none'
-    options.encoding = 'UTF-8'
 }
-tasks.withType(JavaCompile) {
-    options.encoding = 'UTF-8'
-}
-
 
 dependencies {
     customTestRuntime('org.wiremock:wiremock:3.13.2')
@@ -76,11 +74,10 @@ dependencies {
     compileOnly(sonarOtherLibraries)
     testImplementation(sonarServerLibraries)
     testImplementation(sonarOtherLibraries)
-    testImplementation('org.mockito:mockito-core:5.25.0')
+    mockitoAgent('org.mockito:mockito-core:5.25.0')
     testImplementation('org.assertj:assertj-core:3.27.7')
     testImplementation('org.wiremock:wiremock:3.13.2')
     zip("sonarqube:sonarqube:${sonarqubeVersion}@zip")
-    runtimeOnly('com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0')
     compileOnly('com.google.code.findbugs:jsr305:3.0.2')
     implementation('org.javassist:javassist:3.33.0-GA')
     implementation('com.squareup.okhttp3:logging-interceptor:5.5.1')
@@ -89,7 +86,7 @@ dependencies {
     testRuntimeOnly('org.junit.platform:junit-platform-launcher')
     errorprone('com.google.errorprone:error_prone_core:2.53.0')
     codenarc('org.codenarc:CodeNarc:4.0.0')
-    codenarc(platform('org.apache.groovy:groovy-bom:6.0.0'))
+    codenarc(platform('org.apache.groovy:groovy-bom:6.0.1'))
 }
 
 tasks.register('codenarcBuildScripts', CodeNarc) {
@@ -152,12 +149,16 @@ tasks.jar.configure {
 
 tasks.shadowJar.configure {
     archiveClassifier = null
+    filesMatching('META-INF/*.kotlin_module') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
 }
 
 // javac and Error Prone are the Java linters: every lint category and every Error Prone finding fails the
 // build, except javac's classfile, whose only findings are annotations missing from the SonarQube jars on the
 // compile classpath
-tasks.withType(JavaCompile) {
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
     options.compilerArgs << '-Xlint:all,-classfile' << '-Werror'
     options.deprecation = true
 }
@@ -204,9 +205,9 @@ jacocoTestCoverageVerification {
     }
 }
 
-plugins.withType(JacocoPlugin) {
-    tasks["test"].finalizedBy 'jacocoTestReport'
-    tasks["check"].dependsOn 'jacocoTestCoverageVerification'
+plugins.withType(JacocoPlugin).configureEach {
+    tasks.named('test') { finalizedBy 'jacocoTestReport' }
+    tasks.named('check') { dependsOn 'jacocoTestCoverageVerification' }
 }
 
 // sonarqubeVersion is the one source of the supported Community Build: .env's image tag copies it, and check fails
@@ -241,7 +242,10 @@ tasks.named('check') { dependsOn 'verifySonarqubeVersion' }
 test {
     useJUnitPlatform()
     // The agent tests append to the boot class path, which class data sharing cannot cover
-    jvmArgs('-Xshare:off')
+    jvmArgs('-Xshare:off', '-Dnet.bytebuddy.safe=true')
+    jvmArgumentProviders.add({
+        ["-javaagent:${configurations.mockitoAgent.find { jar -> jar.name.startsWith('mockito-core-') }}"]
+    } as CommandLineArgumentProvider)
     testLogging {
         events "passed", "skipped", "failed"
     }

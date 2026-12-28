@@ -19,7 +19,6 @@
  */
 package com.haembina.branchanalysis.server.pullrequest.ws.support;
 
-import com.haembina.branchanalysis.server.pullrequest.ws.support.action.SupportWsAction;
 import org.sonar.api.server.ws.WebService;
 
 public class SupportWs implements WebService {

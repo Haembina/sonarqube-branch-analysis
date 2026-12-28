@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ErrorResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ErrorResponse;
 
 class BitbucketExceptionTest {
 

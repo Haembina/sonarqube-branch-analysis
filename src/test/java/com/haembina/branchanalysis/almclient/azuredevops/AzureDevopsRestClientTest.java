@@ -19,14 +19,14 @@
  */
 package com.haembina.branchanalysis.almclient.azuredevops;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CreateCommentRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.GitPullRequestStatus;
-import com.haembina.branchanalysis.almclient.azuredevops.model.GitStatusContext;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequestIteration;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequestIterationList;
-import com.haembina.branchanalysis.almclient.azuredevops.model.enums.GitStatusState;
+import tools.jackson.databind.json.JsonMapper;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.status.GitPullRequestStatus;
+import com.haembina.branchanalysis.almclient.azuredevops.status.GitStatusContext;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequestIteration;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequestIterationList;
+import com.haembina.branchanalysis.almclient.azuredevops.status.GitStatusState;
 import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpUriRequest;
@@ -51,19 +51,19 @@ import static org.mockito.Mockito.when;
 
 class AzureDevopsRestClientTest {
 
-    private final ObjectMapper objectMapper = mock();
+    private final JsonMapper jsonMapper = mock();
     private final CloseableHttpClient closeableHttpClient = mock();
 
     @Test
     void checkErrorThrownOnNonSuccessResponseStatus() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
         when(statusLine.getStatusCode()).thenReturn(500);
         when(closeableHttpResponse.getStatusLine()).thenReturn(statusLine);
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
-        when(objectMapper.writeValueAsString(any())).thenReturn("json");
+        when(jsonMapper.writeValueAsString(any())).thenReturn("json");
 
         GitPullRequestStatus gitPullRequestStatus = mock();
         assertThatThrownBy(() -> underTest.submitPullRequestStatus("project", "repo", 101, gitPullRequestStatus))
@@ -83,14 +83,14 @@ class AzureDevopsRestClientTest {
 
     @Test
     void checkSubmitPullRequestStatusSubmitsCorrectContent() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
         when(statusLine.getStatusCode()).thenReturn(200);
         when(closeableHttpResponse.getStatusLine()).thenReturn(statusLine);
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
-        when(objectMapper.writeValueAsString(any())).thenReturn("json");
+        when(jsonMapper.writeValueAsString(any())).thenReturn("json");
 
         underTest.submitPullRequestStatus("project Id With Spaces", "repository Name With Spaces", 123, new GitPullRequestStatus(GitStatusState.SUCCEEDED, "description", new GitStatusContext("name", "genre"), "url", 2));
 
@@ -106,7 +106,7 @@ class AzureDevopsRestClientTest {
 
     @Test
     void checkGetPullRequestIterationIdForCommitReturnsMatchingIteration() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
@@ -115,10 +115,10 @@ class AzureDevopsRestClientTest {
         when(closeableHttpResponse.getEntity()).thenReturn(new StringEntity("content", StandardCharsets.UTF_8));
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
         PullRequestIterationList iterationList = new PullRequestIterationList(List.of(
-                new PullRequestIteration(1, new com.haembina.branchanalysis.almclient.azuredevops.model.Commit("sha-aaa")),
-                new PullRequestIteration(2, new com.haembina.branchanalysis.almclient.azuredevops.model.Commit("sha-bbb")),
-                new PullRequestIteration(3, new com.haembina.branchanalysis.almclient.azuredevops.model.Commit("sha-ccc"))));
-        when(objectMapper.readValue(any(String.class), eq(PullRequestIterationList.class))).thenReturn(iterationList);
+                new PullRequestIteration(1, new com.haembina.branchanalysis.almclient.azuredevops.Commit("sha-aaa")),
+                new PullRequestIteration(2, new com.haembina.branchanalysis.almclient.azuredevops.Commit("sha-bbb")),
+                new PullRequestIteration(3, new com.haembina.branchanalysis.almclient.azuredevops.Commit("sha-ccc"))));
+        when(jsonMapper.readValue(any(String.class), eq(PullRequestIterationList.class))).thenReturn(iterationList);
 
         int result = underTest.retrievePullRequestIterationIdForCommit("projectId", "repository Name", 123, "sha-bbb");
 
@@ -135,7 +135,7 @@ class AzureDevopsRestClientTest {
 
     @Test
     void checkGetPullRequestIterationIdForCommitReturnsOneWhenNoMatchFound() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://url.test/api", "token", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
@@ -144,9 +144,9 @@ class AzureDevopsRestClientTest {
         when(closeableHttpResponse.getEntity()).thenReturn(new StringEntity("content", StandardCharsets.UTF_8));
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
         PullRequestIterationList iterationList = new PullRequestIterationList(List.of(
-                new PullRequestIteration(1, new com.haembina.branchanalysis.almclient.azuredevops.model.Commit("sha-aaa")),
-                new PullRequestIteration(2, new com.haembina.branchanalysis.almclient.azuredevops.model.Commit("sha-bbb"))));
-        when(objectMapper.readValue(any(String.class), eq(PullRequestIterationList.class))).thenReturn(iterationList);
+                new PullRequestIteration(1, new com.haembina.branchanalysis.almclient.azuredevops.Commit("sha-aaa")),
+                new PullRequestIteration(2, new com.haembina.branchanalysis.almclient.azuredevops.Commit("sha-bbb"))));
+        when(jsonMapper.readValue(any(String.class), eq(PullRequestIterationList.class))).thenReturn(iterationList);
 
         int result = underTest.retrievePullRequestIterationIdForCommit("projectId", "repository Name", 123, "sha-unknown");
 
@@ -155,14 +155,14 @@ class AzureDevopsRestClientTest {
 
     @Test
     void checkAddCommentToThreadSubmitsCorrectContent() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "authToken", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "authToken", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
         when(statusLine.getStatusCode()).thenReturn(200);
         when(closeableHttpResponse.getStatusLine()).thenReturn(statusLine);
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
-        when(objectMapper.writeValueAsString(any())).thenReturn("json");
+        when(jsonMapper.writeValueAsString(any())).thenReturn("json");
 
         underTest.addCommentToThread("projectId", "repository Name", 123, 321, new CreateCommentRequest("comment"));
 
@@ -178,7 +178,7 @@ class AzureDevopsRestClientTest {
 
     @Test
     void checkRetrievePullRequestReturnsCorrectContent() throws IOException {
-        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "authToken", objectMapper, () -> closeableHttpClient);
+        AzureDevopsRestClient underTest = new AzureDevopsRestClient("http://test.url", "authToken", jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
@@ -187,7 +187,7 @@ class AzureDevopsRestClientTest {
         when(closeableHttpResponse.getEntity()).thenReturn(new StringEntity("content", StandardCharsets.UTF_8));
         when(closeableHttpClient.execute(any())).thenReturn(closeableHttpResponse);
         PullRequest pullRequest = mock();
-        when(objectMapper.readValue(any(String.class), eq(PullRequest.class))).thenReturn(pullRequest);
+        when(jsonMapper.readValue(any(String.class), eq(PullRequest.class))).thenReturn(pullRequest);
 
         PullRequest result = underTest.retrievePullRequest("projectId", "repository Name", 123);
 

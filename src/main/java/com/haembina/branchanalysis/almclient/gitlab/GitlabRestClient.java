@@ -19,18 +19,10 @@
  */
 package com.haembina.branchanalysis.almclient.gitlab;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitlab.model.Commit;
-import com.haembina.branchanalysis.almclient.gitlab.model.CommitNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.Discussion;
-import com.haembina.branchanalysis.almclient.gitlab.model.DraftNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequest;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.PipelineStatus;
-import com.haembina.branchanalysis.almclient.gitlab.model.Project;
-import com.haembina.branchanalysis.almclient.gitlab.model.User;
+import com.haembina.branchanalysis.almclient.JsonResponse;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.NameValuePair;
@@ -56,6 +48,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 class GitlabRestClient implements GitlabClient {
@@ -65,15 +58,15 @@ class GitlabRestClient implements GitlabClient {
 
     private final String baseGitlabApiUrl;
     private final String authToken;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final LinkHeaderReader linkHeaderReader;
     private final Supplier<CloseableHttpClient> httpClientFactory;
 
-    GitlabRestClient(String baseGitlabApiUrl, String authToken, LinkHeaderReader linkHeaderReader, ObjectMapper objectMapper, Supplier<CloseableHttpClient> httpClientFactory) {
+    GitlabRestClient(String baseGitlabApiUrl, String authToken, LinkHeaderReader linkHeaderReader, JsonMapper jsonMapper, Supplier<CloseableHttpClient> httpClientFactory) {
         this.baseGitlabApiUrl = baseGitlabApiUrl;
         this.authToken = authToken;
         this.linkHeaderReader = linkHeaderReader;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.httpClientFactory = httpClientFactory;
     }
 
@@ -167,9 +160,25 @@ class GitlabRestClient implements GitlabClient {
 
     @Override
     public void resolveMergeRequestDiscussion(long projectId, long mergeRequestIid, String discussionId) throws IOException {
-        String discussionIdUrl = String.format("%s/projects/%s/merge_requests/%s/discussions/%s?resolved=true", baseGitlabApiUrl, projectId, mergeRequestIid, discussionId);
+        setMergeRequestDiscussionResolved(projectId, mergeRequestIid, discussionId, true);
+    }
+
+    @Override
+    public void reopenMergeRequestDiscussion(long projectId, long mergeRequestIid, String discussionId) throws IOException {
+        setMergeRequestDiscussionResolved(projectId, mergeRequestIid, discussionId, false);
+    }
+
+    private void setMergeRequestDiscussionResolved(long projectId, long mergeRequestIid, String discussionId, boolean resolved) throws IOException {
+        String discussionIdUrl = String.format("%s/projects/%s/merge_requests/%s/discussions/%s?resolved=%s", baseGitlabApiUrl, projectId, mergeRequestIid, discussionId, resolved);
 
         HttpPut httpPut = new HttpPut(discussionIdUrl);
+        entity(httpPut, null);
+    }
+
+    @Override
+    public void editMergeRequestDiscussionNote(long projectId, long mergeRequestIid, String discussionId, long noteId, String noteContent) throws IOException {
+        HttpPut httpPut = new HttpPut(String.format("%s/projects/%s/merge_requests/%s/discussions/%s/notes/%s", baseGitlabApiUrl, projectId, mergeRequestIid, discussionId, noteId));
+        httpPut.setEntity(new UrlEncodedFormEntity(Collections.singletonList(new BasicNameValuePair("body", noteContent)), StandardCharsets.UTF_8));
         entity(httpPut, null);
     }
 
@@ -215,9 +224,9 @@ class GitlabRestClient implements GitlabClient {
     public ChangeRequestState getMergeRequestState(String projectSlug, long mergeRequestIid) throws IOException {
         JsonNode mergeRequest = entity(new HttpGet(String.format("%s/projects/%s/merge_requests/%s", baseGitlabApiUrl,
             URLEncoder.encode(projectSlug, StandardCharsets.UTF_8), mergeRequestIid)), JsonNode.class);
-        String state = mergeRequest.path("state").asText();
+        String state = mergeRequest.path("state").asString();
         if ("merged".equals(state) || "closed".equals(state)) {
-            return ChangeRequestState.closedAt(mergeRequest.path("merged_at").asText(null), mergeRequest.path("closed_at").asText(null));
+            return ChangeRequestState.closedAt(mergeRequest.path("merged_at").asString(null), mergeRequest.path("closed_at").asString(null));
         }
         return ChangeRequestState.OPEN;
     }
@@ -238,8 +247,8 @@ class GitlabRestClient implements GitlabClient {
 
     private String commitId(HttpResponse httpResponse) throws IOException {
         validateResponse(httpResponse, HttpStatus.SC_OK, null);
-        JsonNode body = objectMapper.readTree(EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8));
-        return body.path("commit").path("id").asText();
+        JsonNode body = parse(httpResponse, jsonMapper::readTree);
+        return body.path("commit").path("id").asString();
     }
 
     private <X> X entity(HttpRequestBase httpRequest, Class<X> type) throws IOException {
@@ -254,7 +263,7 @@ class GitlabRestClient implements GitlabClient {
 
             responseValidator.accept(httpResponse);
 
-            return null == type ? null : objectMapper.readValue(EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8), type);
+            return null == type ? null : parse(httpResponse, json -> jsonMapper.readValue(json, type));
         }
     }
 
@@ -270,8 +279,8 @@ class GitlabRestClient implements GitlabClient {
 
             responseValidator.accept(httpResponse);
 
-            List<X> entities = new ArrayList<>(objectMapper.readValue(EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8),
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, type)));
+            List<X> entities = new ArrayList<>(GitlabRestClient.<List<X>>parse(httpResponse,
+                    json -> jsonMapper.readValue(json, jsonMapper.getTypeFactory().constructCollectionType(List.class, type))));
 
             Optional<String> nextURL = Optional.ofNullable(httpResponse.getFirstHeader("Link"))
                     .map(NameValuePair::getValue)
@@ -282,6 +291,11 @@ class GitlabRestClient implements GitlabClient {
 
             return entities;
         }
+    }
+
+    private static <T> T parse(HttpResponse httpResponse, Function<String, T> parser) throws IOException {
+        String json = EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8);
+        return JsonResponse.read("GitLab", () -> parser.apply(json));
     }
 
     private static void validateResponse(HttpResponse httpResponse, int expectedStatus, String successLogMessage) {

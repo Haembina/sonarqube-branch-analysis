@@ -27,9 +27,8 @@ import org.sonar.api.ce.ComputeEngineSide;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.server.ServerSide;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 
 @ServerSide
@@ -39,8 +38,9 @@ public class GiteaClientFactory {
     private static final int TIMEOUT_MILLISECONDS = 30_000;
     private static final String API_PATH = "/api/v1";
 
-    private final ObjectMapper objectMapper = JsonMapper.builder()
+    private final JsonMapper jsonMapper = JsonMapper.builder()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false)
             .build();
 
     public GiteaClient createClient(Configuration configuration) {
@@ -55,7 +55,7 @@ public class GiteaClientFactory {
                 .setSocketTimeout(TIMEOUT_MILLISECONDS)
                 .build();
         HttpClientBuilder builder = HttpClientBuilder.create().useSystemProperties().setDefaultRequestConfig(requestConfig);
-        return new GiteaRestClient(StringUtils.stripEnd(url.strip(), "/") + API_PATH, token, objectMapper, builder::build);
+        return new GiteaRestClient(StringUtils.stripEnd(url.strip(), "/") + API_PATH, token, jsonMapper, builder::build);
     }
 
     private static Optional<String> setting(Configuration configuration, String key) {

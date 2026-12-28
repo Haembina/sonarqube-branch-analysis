@@ -31,16 +31,16 @@ import com.haembina.branchanalysis.almclient.bitbucket.DefaultBitbucketClientFac
 import com.haembina.branchanalysis.almclient.bitbucket.HttpClientBuilderFactory;
 import com.haembina.branchanalysis.almclient.gitea.GiteaClientFactory;
 import com.haembina.branchanalysis.almclient.github.GithubClientFactory;
-import com.haembina.branchanalysis.ce.pullrequest.gitea.GiteaPullRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.GiteaPullRequestDecorator;
 import com.haembina.branchanalysis.almclient.gitlab.DefaultGitlabClientFactory;
 import com.haembina.branchanalysis.ce.pullrequest.DecorationSettings;
 import com.haembina.branchanalysis.ce.pullrequest.PostAnalysisIssueVisitor;
 import com.haembina.branchanalysis.ce.pullrequest.PullRequestFixedIssuesIssueVisitor;
 import com.haembina.branchanalysis.ce.pullrequest.PullRequestPostAnalysisTask;
-import com.haembina.branchanalysis.ce.pullrequest.azuredevops.AzureDevOpsPullRequestDecorator;
-import com.haembina.branchanalysis.ce.pullrequest.bitbucket.BitbucketPullRequestDecorator;
-import com.haembina.branchanalysis.ce.pullrequest.github.GithubPullRequestDecorator;
-import com.haembina.branchanalysis.ce.pullrequest.gitlab.GitlabMergeRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.AzureDevOpsPullRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.BitbucketPullRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.github.GithubPullRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.GitlabMergeRequestDecorator;
 import com.haembina.branchanalysis.ce.pullrequest.markup.MarkdownFormatterFactory;
 import com.haembina.branchanalysis.ce.pullrequest.report.ReportGenerator;
 

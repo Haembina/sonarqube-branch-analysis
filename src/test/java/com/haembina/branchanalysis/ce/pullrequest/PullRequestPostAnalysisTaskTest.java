@@ -41,7 +41,6 @@ import org.sonar.db.component.BranchDto;
 import org.sonar.db.protobuf.DbProjectBranches;
 
 import com.haembina.branchanalysis.LoggedMessages;
-import com.haembina.branchanalysis.ce.pullrequest.gitea.GiteaPullRequestDecorator;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,6 +61,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.haembina.branchanalysis.ce.pullrequest.forge.GiteaPullRequestDecorator;
 
 class PullRequestPostAnalysisTaskTest {
 

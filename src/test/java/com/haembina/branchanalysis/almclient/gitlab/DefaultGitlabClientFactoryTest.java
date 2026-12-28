@@ -19,7 +19,9 @@
 package com.haembina.branchanalysis.almclient.gitlab;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -33,6 +35,8 @@ import org.sonar.db.alm.setting.AlmSettingDto;
 import org.sonar.db.alm.setting.ProjectAlmSettingDto;
 
 import com.haembina.branchanalysis.InvalidConfigurationException;
+
+import tools.jackson.databind.json.JsonMapper;
 
 class DefaultGitlabClientFactoryTest {
 
@@ -57,5 +61,11 @@ class DefaultGitlabClientFactoryTest {
         assertThatThrownBy(() -> underTest.createClient(projectAlmSettingDto, almSettingDto))
                 .isExactlyInstanceOf(InvalidConfigurationException.class)
                 .hasMessage("ALM URL must be specified");
+    }
+
+    @Test
+    void shouldReadAnAbsentNumberAsZero() {
+        assertThat(underTest).extracting("jsonMapper", as(type(JsonMapper.class)))
+                .satisfies(jsonMapper -> assertThat(jsonMapper.readValue("{\"iid\":null}", MergeRequest.class).getIid()).isZero());
     }
 }

@@ -24,10 +24,16 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.ResourceBundle;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.sonar.api.PropertyType;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.config.PropertyDefinition;
 import org.sonar.ce.task.projectanalysis.component.ConfigurationRepository;
@@ -73,6 +79,50 @@ class DecorationSettingsTest {
                 tuple(DecorationSettings.SUMMARY_COMMENT_SKIPPED_WHEN_CLEAN, "false"),
                 tuple(DecorationSettings.GITHUB_ANNOTATIONS_ENABLED, "true"),
                 tuple(DecorationSettings.BRANCH_DECORATION_ENABLED, "false"),
-                tuple(DecorationSettings.GITHUB_INLINE_COMMENTS_ENABLED, "false"));
+                tuple(DecorationSettings.GITHUB_INLINE_COMMENTS_ENABLED, "false"),
+                tuple(DecorationSettings.SUMMARY_COMMENT_MODE, "new"),
+                tuple(DecorationSettings.GITHUB_SUMMARY_COMMENT_MODE, "inherit"),
+                tuple(DecorationSettings.GITLAB_SUMMARY_COMMENT_MODE, "inherit"),
+                tuple(DecorationSettings.AZURE_DEVOPS_SUMMARY_COMMENT_MODE, "inherit"),
+                tuple(DecorationSettings.GITEA_SUMMARY_COMMENT_MODE, "inherit"));
+    }
+
+    @Test
+    void shouldNameTheSectionItsSettingsStandIn() {
+        ResourceBundle messages = ResourceBundle.getBundle("org.sonar.l10n.haembinabranchanalysis", Locale.ENGLISH);
+
+        assertThat(DecorationSettings.definitions())
+            .extracting(definition -> messages.getString("property.category." + definition.category() + "." + definition.subCategory()))
+            .containsOnly("Branches and Pull Requests");
+    }
+
+    @Test
+    void shouldOfferTheSummaryCommentModesToChooseFrom() {
+        assertThat(DecorationSettings.definitions())
+            .filteredOn(definition -> definition.type() == PropertyType.SINGLE_SELECT_LIST)
+            .extracting(PropertyDefinition::key, PropertyDefinition::options)
+            .containsExactly(
+                tuple(DecorationSettings.SUMMARY_COMMENT_MODE, List.of("new", "edit")),
+                tuple(DecorationSettings.GITHUB_SUMMARY_COMMENT_MODE, List.of("inherit", "new", "edit")),
+                tuple(DecorationSettings.GITLAB_SUMMARY_COMMENT_MODE, List.of("inherit", "new", "edit")),
+                tuple(DecorationSettings.AZURE_DEVOPS_SUMMARY_COMMENT_MODE, List.of("inherit", "new", "edit")),
+                tuple(DecorationSettings.GITEA_SUMMARY_COMMENT_MODE, List.of("inherit", "new", "edit")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        ", , false",
+        "new, , false",
+        "edit, , true",
+        "new, inherit, false",
+        "edit, inherit, true",
+        "new, edit, true",
+        "edit, new, false",
+        ", edit, true"})
+    void shouldLetAPlatformOverrideTheSummaryCommentModeOfAllPlatforms(String allPlatforms, String github, boolean edited) {
+        when(configuration.get(DecorationSettings.SUMMARY_COMMENT_MODE)).thenReturn(Optional.ofNullable(allPlatforms));
+        when(configuration.get(DecorationSettings.GITHUB_SUMMARY_COMMENT_MODE)).thenReturn(Optional.ofNullable(github));
+
+        assertThat(decorationSettings.isSummaryCommentEdited(DecorationSettings.GITHUB_SUMMARY_COMMENT_MODE)).isEqualTo(edited);
     }
 }

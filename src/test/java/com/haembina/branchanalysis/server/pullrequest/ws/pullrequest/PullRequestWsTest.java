@@ -27,7 +27,6 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 import org.sonar.api.server.ws.WebService;
 
-import com.haembina.branchanalysis.server.pullrequest.ws.pullrequest.action.PullRequestWsAction;
 
 class PullRequestWsTest {
 

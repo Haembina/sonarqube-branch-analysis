@@ -3,11 +3,11 @@
 # SONARQUBE_VERSION and SONARQUBE_DIGEST name one image and change together, as in .env. The release writes
 # PLUGIN_VERSION here from package.json.
 ARG SONARQUBE_VERSION="26.12.0.136340-community"
-ARG SONARQUBE_DIGEST="sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6"
-ARG PLUGIN_VERSION="27.5.0"
+ARG SONARQUBE_DIGEST="sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc"
+ARG PLUGIN_VERSION="27.6.0"
 
 # busybox's unzip unpacks the webapp, so nothing is installed.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS downloader
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS downloader
 ARG PLUGIN_VERSION
 
 ADD https://github.com/Haembina/sonarqube-branch-analysis/releases/download/v${PLUGIN_VERSION}/sonarqube-webapp.zip /tmp/sonarqube-webapp.zip

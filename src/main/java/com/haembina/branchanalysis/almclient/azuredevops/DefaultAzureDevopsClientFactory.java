@@ -20,10 +20,9 @@
 package com.haembina.branchanalysis.almclient.azuredevops;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.MapperFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.HttpClientBuilder;
@@ -43,17 +42,18 @@ public class DefaultAzureDevopsClientFactory implements AzureDevopsClientFactory
 
     private static final int TIMEOUT_MILLISECONDS = 30_000;
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final Settings settings;
 
     public DefaultAzureDevopsClientFactory(Settings settings) {
         this.settings = settings;
-        objectMapper = JsonMapper.builder()
+        jsonMapper = JsonMapper.builder()
                 .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
                 .enable(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)
                 .enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .defaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.USE_DEFAULTS))
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
                 .build();
     }
 
@@ -66,6 +66,6 @@ public class DefaultAzureDevopsClientFactory implements AzureDevopsClientFactory
                 .setConnectTimeout(TIMEOUT_MILLISECONDS)
                 .setSocketTimeout(TIMEOUT_MILLISECONDS)
                 .build());
-        return new AzureDevopsRestClient(apiUrl, Base64.getEncoder().encodeToString((":" + accessToken).getBytes(StandardCharsets.UTF_8)), objectMapper, builder::build);
+        return new AzureDevopsRestClient(apiUrl, Base64.getEncoder().encodeToString((":" + accessToken).getBytes(StandardCharsets.UTF_8)), jsonMapper, builder::build);
     }
 }

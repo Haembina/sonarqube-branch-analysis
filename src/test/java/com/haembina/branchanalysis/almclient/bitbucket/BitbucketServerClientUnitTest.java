@@ -19,22 +19,20 @@
  */
 package com.haembina.branchanalysis.almclient.bitbucket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectReader;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.bitbucket.model.AnnotationUploadLimit;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BuildStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsReport;
-import com.haembina.branchanalysis.almclient.bitbucket.model.DataValue;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Link;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Repository;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.Annotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.BitbucketServerConfiguration;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.CreateReportRequest;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ErrorResponse;
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ServerProperties;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.AnnotationUploadLimit;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.DataValue;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.Link;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
+import com.haembina.branchanalysis.almclient.bitbucket.server.Annotation;
+import com.haembina.branchanalysis.almclient.bitbucket.server.BitbucketServerConfiguration;
+import com.haembina.branchanalysis.almclient.bitbucket.server.CreateReportRequest;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ErrorResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ServerProperties;
 import com.google.common.collect.Sets;
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
@@ -77,7 +75,7 @@ import static org.mockito.Mockito.when;
 
 class BitbucketServerClientUnitTest {
 
-    private final ObjectMapper mapper = spy();
+    private final JsonMapper mapper = spy();
     private final OkHttpClient client = mock();
     private final BitbucketServerClient underTest = new BitbucketServerClient(new BitbucketServerConfiguration("project", "repository", "https://my-server.org"), mapper, client);
 
@@ -591,5 +589,22 @@ class BitbucketServerClientUnitTest {
     @FunctionalInterface
     interface ServerCall {
         void call(BitbucketServerClient client) throws IOException;
+    }
+
+    @Test
+    void shouldThrowAnIoExceptionWhenAResponseIsNotJson() throws IOException {
+        respondWith("<html>");
+
+        assertThatThrownBy(underTest::retrieveRepository).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Bitbucket Server response: ");
+        assertThatThrownBy(() -> underTest.retrieveBranchHead("main")).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Bitbucket Server response: ");
+    }
+
+    @Test
+    void shouldNotSupportCodeInsightsWhenTheVersionIsNotJson() throws IOException {
+        respondWith("<html>");
+
+        assertThat(underTest.supportsCodeInsights()).isFalse();
     }
 }

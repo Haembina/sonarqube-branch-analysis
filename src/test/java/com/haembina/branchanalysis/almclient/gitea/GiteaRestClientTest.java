@@ -19,6 +19,8 @@
 package com.haembina.branchanalysis.almclient.gitea;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -38,14 +40,10 @@ import org.apache.http.impl.client.HttpClients;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitea.model.Comment;
-import com.haembina.branchanalysis.almclient.gitea.model.CommitStatus;
-import com.haembina.branchanalysis.almclient.gitea.model.PullRequest;
-import com.haembina.branchanalysis.almclient.gitea.model.User;
 
 class GiteaRestClientTest {
 
@@ -55,7 +53,7 @@ class GiteaRestClientTest {
             .build();
 
     private final GiteaRestClient underTest = new GiteaRestClient(wireMockExtension.baseUrl() + "/api/v1", "secret",
-            new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false), HttpClients::createSystem);
+            JsonMapper.builder().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build(), HttpClients::createSystem);
 
     @Test
     void readsTheUserTheTokenBelongsTo() throws IOException {
@@ -111,6 +109,17 @@ class GiteaRestClientTest {
         underTest.editComment("owner/repo", 5, "new summary");
 
         wireMockExtension.verify(patchRequestedFor(urlEqualTo("/api/v1/repos/owner/repo/issues/comments/5")));
+    }
+
+    @Test
+    void deletesAComment() throws IOException {
+        wireMockExtension.stubFor(delete(urlEqualTo("/api/v1/repos/owner/repo/issues/comments/5"))
+                .withHeader("Authorization", equalTo("token secret"))
+                .willReturn(aResponse().withStatus(204)));
+
+        underTest.deleteComment("owner/repo", 5);
+
+        wireMockExtension.verify(deleteRequestedFor(urlEqualTo("/api/v1/repos/owner/repo/issues/comments/5")));
     }
 
     @Test
@@ -179,5 +188,16 @@ class GiteaRestClientTest {
                 .willReturn(aResponse().withStatus(404)));
 
         assertThat(underTest.getBranchHead("owner/repo", "gone")).isEmpty();
+    }
+
+    @Test
+    void throwsAnIoExceptionWhenAResponseIsNotJson() {
+        wireMockExtension.stubFor(get(urlEqualTo("/api/v1/user")).willReturn(okJson("<html>")));
+        wireMockExtension.stubFor(get(urlEqualTo("/api/v1/repos/owner/repo/branches/main")).willReturn(okJson("<html>")));
+
+        assertThatThrownBy(underTest::getCurrentUser).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Gitea response: ");
+        assertThatThrownBy(() -> underTest.getBranchHead("owner/repo", "main")).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Gitea response: ");
     }
 }

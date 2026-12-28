@@ -20,6 +20,8 @@
 package com.haembina.branchanalysis.almclient.bitbucket;
 
 import com.haembina.branchanalysis.InvalidConfigurationException;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
 
 import okhttp3.Interceptor;
 import okhttp3.MediaType;
@@ -46,12 +48,17 @@ import org.sonar.db.alm.setting.ALM;
 import org.sonar.db.alm.setting.AlmSettingDto;
 import org.sonar.db.alm.setting.ProjectAlmSettingDto;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -214,4 +221,26 @@ class DefaultBitbucketClientFactoryUnitTest {
                 .noneMatch(message -> message.contains("personalAccessToken"));
     }
 
+
+    @Test
+    void shouldSendBitbucketServerTheReportDateInMilliseconds() {
+        AlmSettingDto almSettingDto = new AlmSettingDto().setAlm(ALM.BITBUCKET)
+                .setUrl("url")
+                .setPersonalAccessToken("personalAccessToken");
+        ProjectAlmSettingDto projectAlmSettingDto = new ProjectAlmSettingDto()
+                .setAlmRepo("almRepo")
+                .setAlmSlug("almSlug");
+        Settings settings = mock();
+        Encryption encryption = mock();
+        when(settings.getEncryption()).thenReturn(encryption);
+        HttpClientBuilderFactory httpClientBuilderFactory = mock();
+        when(httpClientBuilderFactory.createClientBuilder()).then(i -> mock(OkHttpClient.Builder.class, Mockito.RETURNS_DEEP_STUBS));
+
+        BitbucketClient client = new DefaultBitbucketClientFactory(settings, httpClientBuilderFactory).createClient(projectAlmSettingDto, almSettingDto);
+
+        CodeInsightsReport report = client.createCodeInsightsReport(List.of(), "details", Instant.ofEpochMilli(1_790_589_600_123L),
+                "https://sonar/dashboard", "https://sonar/logo.png", ReportStatus.PASSED);
+        assertThat(client).extracting("jsonMapper", as(type(JsonMapper.class)))
+                .satisfies(jsonMapper -> assertThat(jsonMapper.writeValueAsString(report)).contains("\"createdDate\":1790589600123,"));
+    }
 }

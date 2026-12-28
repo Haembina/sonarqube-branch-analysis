@@ -51,6 +51,8 @@ class DiscussionAwarePullRequestDecoratorTest {
     private static final String OUTDATED_SUMMARY_MESSAGE = "This summary note is outdated, but due to other comments being present in this discussion, "
             + "the discussion is not being removed. Please manually resolve this discussion once the other comments have been reviewed.";
 
+    private static final String SUMMARY_COMMENT = "Summary\n[View in SonarQube](http://sonar/dashboard?id=project&pullRequest=1)";
+
     private final ScmInfoRepository scmInfoRepository = mock();
     private final AnalysisDetails analysis = mock();
     private final ProjectAlmSettingDto projectAlmSettingDto = mock();
@@ -115,10 +117,38 @@ class DiscussionAwarePullRequestDecoratorTest {
     @Test
     void shouldAskForManualRemovalOfAnOutdatedSummaryEvenWhenAnotherUserPostedTheMessage() {
         discussions.add(new FakeDiscussion("d1", false, List.of(
-                new FakeNote(SONARQUBE, "Summary\n[View in SonarQube](http://sonar/dashboard?id=project&pullRequest=1)", true),
+                new FakeNote(SONARQUBE, SUMMARY_COMMENT, true),
                 new FakeNote(REVIEWER, OUTDATED_SUMMARY_MESSAGE, true))));
 
         assertThat(decorate()).containsExactly("note d1 " + OUTDATED_SUMMARY_MESSAGE, "summary", "pipeline");
+    }
+
+    @Test
+    void shouldDeleteEverySummaryBeforePostingANewOne() {
+        discussions.add(summaryDiscussion("d1"));
+        discussions.add(summaryDiscussion("d2"));
+
+        assertThat(decorate()).containsExactly("delete d1", "delete d2", "summary", "pipeline");
+    }
+
+    @Test
+    void shouldEditTheNewestSummaryAndDeleteTheOthers() {
+        underTest.summariesEdited = true;
+        discussions.add(summaryDiscussion("d1"));
+        discussions.add(summaryDiscussion("d2"));
+
+        assertThat(decorate()).containsExactly("delete d1", "edit d2", "pipeline");
+    }
+
+    @Test
+    void shouldPostANewSummaryWhenTheOnlyOneIsMarkedOutdated() {
+        underTest.summariesEdited = true;
+        discussions.add(new FakeDiscussion("d1", false, List.of(
+                new FakeNote(SONARQUBE, SUMMARY_COMMENT, true),
+                new FakeNote(REVIEWER, "Why?", true),
+                new FakeNote(SONARQUBE, OUTDATED_SUMMARY_MESSAGE, true))));
+
+        assertThat(decorate()).containsExactly("summary", "pipeline");
     }
 
     @Test
@@ -146,6 +176,10 @@ class DiscussionAwarePullRequestDecoratorTest {
     private List<String> decorate() {
         underTest.decorateQualityGateStatus(analysis, mock(AlmSettingDto.class), projectAlmSettingDto);
         return underTest.actions;
+    }
+
+    private static FakeDiscussion summaryDiscussion(String id) {
+        return new FakeDiscussion(id, false, List.of(new FakeNote(SONARQUBE, SUMMARY_COMMENT, true)));
     }
 
     private static String issueComment(String project, String issueKey) {
@@ -180,6 +214,7 @@ class DiscussionAwarePullRequestDecoratorTest {
 
         private final List<FakeDiscussion> discussions;
         private final List<String> actions = new ArrayList<>();
+        private boolean summariesEdited;
 
         FakeDecorator(ScmInfoRepository scmInfoRepository, ReportGenerator reportGenerator, List<FakeDiscussion> discussions) {
             super(scmInfoRepository, reportGenerator);
@@ -271,6 +306,13 @@ class DiscussionAwarePullRequestDecoratorTest {
         @Override
         protected void submitSummaryNote(String client, String pullRequest, AnalysisDetails analysis, AnalysisSummary analysisSummary) {
             actions.add("summary");
+        }
+
+        @Override
+        protected Optional<SummaryEditor<String, String, FakeDiscussion, FakeNote>> summaryEditor() {
+            return summariesEdited
+                    ? Optional.of((client, discussion, note, pullRequest, analysis, analysisSummary) -> actions.add("edit " + discussion.id()))
+                    : super.summaryEditor();
         }
 
         @Override

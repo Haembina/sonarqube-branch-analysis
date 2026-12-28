@@ -20,14 +20,12 @@
 package com.haembina.branchanalysis.almclient.bitbucket;
 
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.bitbucket.model.AnnotationUploadLimit;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BuildStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsAnnotation;
-import com.haembina.branchanalysis.almclient.bitbucket.model.CodeInsightsReport;
-import com.haembina.branchanalysis.almclient.bitbucket.model.DataValue;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportData;
-import com.haembina.branchanalysis.almclient.bitbucket.model.ReportStatus;
-import com.haembina.branchanalysis.almclient.bitbucket.model.Repository;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.AnnotationUploadLimit;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.CodeInsightsReport;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.DataValue;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportData;
+import com.haembina.branchanalysis.almclient.bitbucket.insights.ReportStatus;
 
 import java.io.IOException;
 import java.time.Instant;

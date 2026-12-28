@@ -19,9 +19,7 @@
  */
 package com.haembina.branchanalysis.almclient.gitlab;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.haembina.branchanalysis.almclient.gitlab.model.CommitNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
+import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import org.apache.http.client.utils.URLEncodedUtils;
 import org.apache.http.entity.StringEntity;
@@ -33,9 +31,13 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 
 import java.io.IOException;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,11 +50,11 @@ class GitlabRestClientTest {
 
     private final CloseableHttpClient closeableHttpClient = mock();
     private final LinkHeaderReader linkHeaderReader = mock();
-    private final ObjectMapper objectMapper = mock();
+    private final JsonMapper jsonMapper = mock();
 
     @Test
     void checkErrorThrownOnNonSuccessResponseStatus() throws IOException {
-        GitlabRestClient underTest = new GitlabRestClient("http://url.test/api", "token", linkHeaderReader, objectMapper, () -> closeableHttpClient);
+        GitlabRestClient underTest = new GitlabRestClient("http://url.test/api", "token", linkHeaderReader, jsonMapper, () -> closeableHttpClient);
 
         CloseableHttpResponse closeableHttpResponse = mock();
         StatusLine statusLine = mock();
@@ -90,7 +92,7 @@ class GitlabRestClientTest {
 
         MergeRequestNote mergeRequestNote = new MergeRequestNote("Merge request note");
 
-        GitlabRestClient underTest = new GitlabRestClient("http://api.url", "token", linkHeaderReader, objectMapper, () -> closeableHttpClient);
+        GitlabRestClient underTest = new GitlabRestClient("http://api.url", "token", linkHeaderReader, jsonMapper, () -> closeableHttpClient);
         underTest.addMergeRequestDiscussion(123, 321, mergeRequestNote);
 
         ArgumentCaptor<HttpUriRequest> requestArgumentCaptor = ArgumentCaptor.captor();
@@ -111,7 +113,7 @@ class GitlabRestClientTest {
         when(response.getStatusLine()).thenReturn(statusLine);
         when(response.getEntity()).thenReturn(new StringEntity("{\"id\":42,\"note\":\"ignored\"}", StandardCharsets.UTF_8));
         when(closeableHttpClient.execute(any())).thenReturn(response);
-        GitlabRestClient client = new GitlabRestClient("http://api.url", "token", linkHeaderReader, new ObjectMapper(), () -> closeableHttpClient);
+        GitlabRestClient client = new GitlabRestClient("http://api.url", "token", linkHeaderReader, new JsonMapper(), () -> closeableHttpClient);
         var draft = client.addMergeRequestDraftNote(123, 321,
                 new CommitNote("Ошибка & detail", "base", "start", "head", "old path", "new path", 7));
         assertThat(draft.id()).isEqualTo(42);
@@ -140,12 +142,38 @@ class GitlabRestClientTest {
         when(statusLine.getStatusCode()).thenReturn(204);
         when(response.getStatusLine()).thenReturn(statusLine);
         when(closeableHttpClient.execute(any())).thenReturn(response);
-        new GitlabRestClient("http://api.url", "token", linkHeaderReader, objectMapper, () -> closeableHttpClient)
+        new GitlabRestClient("http://api.url", "token", linkHeaderReader, jsonMapper, () -> closeableHttpClient)
                 .publishMergeRequestDraftNotes(123, 321);
         ArgumentCaptor<HttpUriRequest> captor = ArgumentCaptor.captor();
         verify(closeableHttpClient).execute(captor.capture());
         assertThat(captor.getValue().getMethod()).isEqualTo("POST");
         assertThat(captor.getValue().getURI()).hasToString("http://api.url/projects/123/merge_requests/321/draft_notes/bulk_publish");
+    }
+
+    interface DraftNoteCall {
+        void call(GitlabRestClient client) throws IOException;
+    }
+
+    static Stream<Arguments> draftNoteCalls() {
+        return Stream.of(
+                Arguments.of("add", 201, (DraftNoteCall) client -> client.addMergeRequestDraftNote(123, 321, new MergeRequestNote("note"))),
+                Arguments.of("delete", 204, (DraftNoteCall) client -> client.deleteMergeRequestDraftNote(123, 321, 42)),
+                Arguments.of("publish", 204, (DraftNoteCall) client -> client.publishMergeRequestDraftNotes(123, 321)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("draftNoteCalls")
+    void shouldRefuseDraftNoteResponseWithUnexpectedStatus(String name, int expectedStatus, DraftNoteCall draftNoteCall) throws IOException {
+        CloseableHttpResponse response = mock();
+        StatusLine statusLine = mock();
+        when(statusLine.getStatusCode()).thenReturn(500);
+        when(response.getStatusLine()).thenReturn(statusLine);
+        when(closeableHttpClient.execute(any())).thenReturn(response);
+        GitlabRestClient client = new GitlabRestClient("http://api.url", "token", linkHeaderReader, jsonMapper, () -> closeableHttpClient);
+
+        assertThatThrownBy(() -> draftNoteCall.call(client))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("An unexpected response code was returned from the Gitlab API - Expected: " + expectedStatus + ", Got: 500");
     }
 
 }

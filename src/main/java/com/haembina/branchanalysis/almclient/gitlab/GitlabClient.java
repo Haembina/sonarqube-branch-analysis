@@ -20,14 +20,6 @@
 package com.haembina.branchanalysis.almclient.gitlab;
 
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitlab.model.Commit;
-import com.haembina.branchanalysis.almclient.gitlab.model.Discussion;
-import com.haembina.branchanalysis.almclient.gitlab.model.DraftNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequest;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.PipelineStatus;
-import com.haembina.branchanalysis.almclient.gitlab.model.Project;
-import com.haembina.branchanalysis.almclient.gitlab.model.User;
 
 import java.io.IOException;
 import java.util.List;
@@ -56,6 +48,10 @@ public interface GitlabClient {
     void addMergeRequestDiscussionNote(long projectId, long mergeRequestIid, String discussionId, String noteContent) throws IOException;
 
     void resolveMergeRequestDiscussion(long projectId, long mergeRequestIid, String discussionId) throws IOException;
+
+    void reopenMergeRequestDiscussion(long projectId, long mergeRequestIid, String discussionId) throws IOException;
+
+    void editMergeRequestDiscussionNote(long projectId, long mergeRequestIid, String discussionId, long noteId, String noteContent) throws IOException;
 
     void setMergeRequestPipelineStatus(long projectId, String commitRevision, PipelineStatus status) throws IOException;
 

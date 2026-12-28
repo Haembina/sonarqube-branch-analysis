@@ -6,6 +6,20 @@ This file is written by `npm run release`, never by hand. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/).
 
+## 27.6.0 (2026-12-28)
+
+### Features
+
+* choose whether an analysis posts a new summary comment or edits the last one
+
+### Bug Fixes
+
+* the settings page names the section Branches and Pull Requests
+* a Bitbucket Server report carries the date of its analysis, not January 1970
+* run the compose database on PostgreSQL 19, with an upgrade from 16
+* build the source image's webapp with Yarn again on Node 26
+* update the libraries it is built on
+
 ## 27.5.0 (2026-12-04)
 
 ### Features

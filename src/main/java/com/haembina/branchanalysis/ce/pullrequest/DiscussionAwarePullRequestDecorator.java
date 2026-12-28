@@ -71,10 +71,9 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
         P pullRequest = getPullRequest(client, almSettingDto, projectAlmSettingDto, analysis);
 
         List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> uncommentedIssues = List.of();
-        if (isInlineCommentsEnabled(projectAlmSettingDto)) {
+        Optional<Triple<D, N, Optional<ProjectIssueIdentifier>>> editableSummary = Optional.empty();
+        if (areDiscussionsRead(projectAlmSettingDto)) {
             U user = getCurrentUser(client);
-
-            List<PostAnalysisIssueVisitor.ComponentIssue> openSonarqubeIssues = analysis.getScmReportableIssues();
 
             List<Triple<D, N, Optional<ProjectIssueIdentifier>>> currentProjectSonarqubeComments = findOpenSonarqubeComments(client,
                     pullRequest,
@@ -83,25 +82,17 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
                     .filter(comment -> !projectAlmSettingDto.getMonorepo() || isCommentFromCurrentProject(comment, analysis.getAnalysisProjectKey()))
                     .toList();
 
-            List<String> commentKeysForOpenComments = closeOldDiscussionsAndExtractRemainingKeys(client,
-                    user,
-                    currentProjectSonarqubeComments,
-                    openSonarqubeIssues,
-                    pullRequest);
-
-            List<String> commitIds = getCommitIdsForPullRequest(client, pullRequest);
-            uncommentedIssues = findIssuesWithoutComments(openSonarqubeIssues,
-                    commentKeysForOpenComments)
-                    .stream()
-                    .map(DiscussionAwarePullRequestDecorator::loadScmPathsForIssues)
-                    .filter(Optional::isPresent)
-                    .map(Optional::get)
-                    .filter(issue -> isIssueFromCommitInCurrentRequest(issue.getLeft(), commitIds, scmInfoRepository))
-                    .toList();
+            editableSummary = removeOldSummariesAndExtractEditable(client, user, currentProjectSonarqubeComments, pullRequest);
+            if (isInlineCommentsEnabled(projectAlmSettingDto)) {
+                uncommentedIssues = closeFixedIssuesAndFindUncommented(client, user, currentProjectSonarqubeComments, analysis, pullRequest);
+            }
         }
 
         AnalysisSummary analysisSummary = reportGenerator.createAnalysisSummary(analysis);
-        submitNewComments(client, pullRequest, analysis, uncommentedIssues, analysisSummary);
+        submitNewComments(client, pullRequest, analysis, uncommentedIssues);
+        editableSummary.ifPresentOrElse(
+                summary -> summaryEditor().orElseThrow().edit(client, summary.getLeft(), summary.getMiddle(), pullRequest, analysis, analysisSummary),
+                () -> submitSummaryNote(client, pullRequest, analysis, analysisSummary));
         submitPipelineStatus(client, pullRequest, analysis, analysisSummary, projectAlmSettingDto);
 
         DecorationResult.Builder builder = DecorationResult.builder();
@@ -109,19 +100,59 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
         return builder.build();
     }
 
+    private List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> closeFixedIssuesAndFindUncommented(
+            C client, U user, List<Triple<D, N, Optional<ProjectIssueIdentifier>>> sonarqubeComments, AnalysisDetails analysis, P pullRequest) {
+        List<PostAnalysisIssueVisitor.ComponentIssue> openSonarqubeIssues = analysis.getScmReportableIssues();
+        List<String> commentKeysForOpenComments = closeOldDiscussionsAndExtractRemainingKeys(client,
+                user,
+                sonarqubeComments.stream().filter(comment -> !isSummary(comment.getRight())).toList(),
+                openSonarqubeIssues,
+                pullRequest);
+
+        List<String> commitIds = getCommitIdsForPullRequest(client, pullRequest);
+        return findIssuesWithoutComments(openSonarqubeIssues,
+                commentKeysForOpenComments)
+                .stream()
+                .map(DiscussionAwarePullRequestDecorator::loadScmPathsForIssues)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .filter(issue -> isIssueFromCommitInCurrentRequest(issue.getLeft(), commitIds, scmInfoRepository))
+                .toList();
+    }
+
+    private Optional<Triple<D, N, Optional<ProjectIssueIdentifier>>> removeOldSummariesAndExtractEditable(
+            C client, U currentUser, List<Triple<D, N, Optional<ProjectIssueIdentifier>>> sonarqubeComments, P pullRequest) {
+        List<Triple<D, N, Optional<ProjectIssueIdentifier>>> currentSummaries = sonarqubeComments.stream()
+                .filter(comment -> isSummary(comment.getRight()))
+                .filter(comment -> !isMarkedOutdated(client, currentUser, comment.getLeft()))
+                .toList();
+        int oldSummaries = summaryEditor().isPresent() ? Math.max(currentSummaries.size() - 1, 0) : currentSummaries.size();
+
+        currentSummaries.stream()
+                .limit(oldSummaries)
+                .forEach(summary -> deleteOrPlaceFinalCommentOnDiscussion(client, currentUser, summary.getLeft(), pullRequest));
+        return currentSummaries.stream().skip(oldSummaries).findFirst();
+    }
+
     protected ReportGenerator getReportGenerator() {
         return reportGenerator;
     }
 
     protected void submitNewComments(C client, P pullRequest, AnalysisDetails analysis,
-                                     List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> issues,
-                                     AnalysisSummary analysisSummary) {
+                                     List<Pair<PostAnalysisIssueVisitor.ComponentIssue, String>> issues) {
         issues.forEach(issue -> submitCommitNoteForIssue(client, pullRequest, issue.getLeft(), issue.getRight(),
                 analysis, reportGenerator.createAnalysisIssueSummary(issue.getLeft(), analysis)));
-        submitSummaryNote(client, pullRequest, analysis, analysisSummary);
     }
 
     protected abstract boolean isInlineCommentsEnabled(ProjectAlmSettingDto projectAlmSettingDto);
+
+    protected boolean areDiscussionsRead(ProjectAlmSettingDto projectAlmSettingDto) {
+        return isInlineCommentsEnabled(projectAlmSettingDto);
+    }
+
+    protected Optional<SummaryEditor<C, P, D, N>> summaryEditor() {
+        return Optional.empty();
+    }
 
     protected abstract C createClient(AlmSettingDto almSettingDto, ProjectAlmSettingDto projectAlmSettingDto);
 
@@ -219,9 +250,7 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
             }
 
             String issueKey = noteIdentifier.get().getIssueKey();
-            if (DECORATOR_SUMMARY_COMMENT.equals(issueKey)) {
-                deleteOrPlaceFinalCommentOnDiscussion(client, currentUser, discussion, pullRequest);
-            } else if (!openIssueKeys.contains(issueKey)) {
+            if (!openIssueKeys.contains(issueKey)) {
                 resolveOrPlaceFinalCommentOnDiscussion(client, currentUser, discussion, pullRequest);
             } else {
                 remainingCommentKeys.add(issueKey);
@@ -239,9 +268,19 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
     }
 
     private boolean isSummaryComment(C client, N note) {
-        return parseIssueDetails(client, note)
-                .map(identifier -> DECORATOR_SUMMARY_COMMENT.equals(identifier.getIssueKey()))
-                .orElse(false);
+        return isSummary(parseIssueDetails(client, note));
+    }
+
+    private static boolean isSummary(Optional<ProjectIssueIdentifier> identifier) {
+        return identifier.map(ProjectIssueIdentifier::getIssueKey).filter(DECORATOR_SUMMARY_COMMENT::equals).isPresent();
+    }
+
+    private boolean isMarkedOutdated(C client, U currentUser, D discussion) {
+        return getNotesForDiscussion(client, discussion).stream()
+                .filter(this::isUserNote)
+                .filter(note -> isNoteFromCurrentUser(note, currentUser))
+                .map(note -> getNoteContent(client, note))
+                .anyMatch(RESOLVED_SUMMARY_NEEDING_CLOSED_MESSAGE::equals);
     }
 
     private void resolveOrPlaceFinalCommentOnDiscussion(C client, U currentUser, D discussion, P pullRequest) {
@@ -257,16 +296,6 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
 
     private void deleteOrPlaceFinalCommentOnDiscussion(C client, U currentUser, D discussion, P pullRequest) {
         List<N> notesForDiscussion = getNotesForDiscussion(client, discussion);
-        boolean outdatedMessageAlreadyPresent = notesForDiscussion.stream()
-                .filter(this::isUserNote)
-                .filter(note -> isNoteFromCurrentUser(note, currentUser))
-                .map(note -> getNoteContent(client, note))
-                .anyMatch(RESOLVED_SUMMARY_NEEDING_CLOSED_MESSAGE::equals);
-
-        if (outdatedMessageAlreadyPresent) {
-            return;
-        }
-
         if (notesForDiscussion.stream()
             .filter(this::isUserNote)
             .anyMatch(note -> !isNoteFromCurrentUser(note, currentUser))) {
@@ -336,6 +365,11 @@ public abstract class DiscussionAwarePullRequestDecorator<C, P, U, D, N> impleme
 
     private static boolean isCommentFromCurrentProject(Triple<?, ?, Optional<ProjectIssueIdentifier>> comment, String projectId) {
         return comment.getRight().filter(projectIssueIdentifier -> projectId.equals(projectIssueIdentifier.getProjectKey())).isPresent();
+    }
+
+    @FunctionalInterface
+    protected interface SummaryEditor<C, P, D, N> {
+        void edit(C client, D discussion, N note, P pullRequest, AnalysisDetails analysis, AnalysisSummary analysisSummary);
     }
 
     protected static class ProjectIssueIdentifier {

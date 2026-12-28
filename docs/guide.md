@@ -15,8 +15,7 @@ Branch Plugin.
 
 ---
 
-How to install Haembina Branch Analysis on a SonarQube Community Build, and
-configure it. Docker and Kubernetes installs are in the [README](../README.md).
+Docker and Kubernetes installs are in the [README](../README.md).
 
 ## Install
 
@@ -33,15 +32,10 @@ banner names both releases to every signed-in user.
 5. Start SonarQube and accept the third-party plugin warning.
 
 Without either `javaagent` line, SonarQube stops at startup, and `logs/web.log`
-or `logs/ce.log` names the line to add. This shows whether they are there:
-
-```bash
-grep javaAdditionalOpts conf/sonar.properties
-```
+or `logs/ce.log` names the line to add.
 
 Each release supports only the Community Build that `sonarqubeVersion` in
-`build.gradle` names. A newer build may load the plugin and break a page,
-because the webapp was built against that one.
+`build.gradle` names. A newer build may load the plugin and break a page.
 
 ## Configuration
 
@@ -82,9 +76,8 @@ A GitHub pull request also needs `sonar.scm.revision`, for example with
 
 ### Decorate a Gitea or Forgejo pull request
 
-SonarQube has no Gitea binding, so the plugin's own settings stand in for one.
-Each analyzed pull request gets a commit status linking SonarQube and one
-summary comment, edited on every later analysis.
+SonarQube has no Gitea binding; the plugin's own settings replace it.
+Each analyzed pull request gets a commit status and a summary comment.
 
 1. Under Administration, Configuration, Gitea, set the server URL, such as
    `https://gitea.example.com`, and an access token of the user that posts.
@@ -97,9 +90,22 @@ The keys are `com.haembina.branchanalysis.gitea.url`,
 `com.haembina.branchanalysis.gitea.token.secured` and
 `com.haembina.branchanalysis.gitea.repository`.
 
+### New or edited summary comments
+
+Server or project settings under General, Branches and Pull Requests:
+
+- `com.haembina.branchanalysis.pullrequest.summary-comment.mode`: `new`, the
+  default, posts a comment per analysis and deletes the previous one; `edit`
+  updates the existing one without notifying.
+- `com.haembina.branchanalysis.pullrequest.<platform>.summary-comment.mode`:
+  overrides it for `github`, `gitlab`, `azure-devops` or `gitea`; `inherit`,
+  the default, follows it.
+
+Bitbucket gets a report per commit instead.
+
 ### Quieter GitHub decoration
 
-Each is a project setting under General, Branches and Pull Requests:
+In the same place:
 
 - `com.haembina.branchanalysis.pullrequest.summary-comment.skip-when-clean`:
   posts no summary comment when the gate passes with no new issues; one
@@ -162,7 +168,7 @@ curl -u "$SONAR_ADMIN_TOKEN:" -X POST "$SONAR_HOST_URL/api/settings/set" -d key=
 - A pull request goes that many days after it merges or closes.
 - A branch goes once its forge no longer has it and it has had no analysis
   for that many days.
-- Their keys, for `api/settings/set`:
+- The keys:
   `com.haembina.branchanalysis.housekeeping.pull-request-days-after-close` and
   `com.haembina.branchanalysis.housekeeping.deleted-branch-days`.
 
@@ -175,6 +181,13 @@ A release's level says what an administrator does:
 - **Minor**: something new, such as a setting, an ALM, a decoration, or a newer
   SonarQube build.
 - **Patch**: a fix, with nothing to change on the server.
+
+### From PostgreSQL 16 under docker-compose.yml
+
+1. `docker compose down`.
+2. `docker compose --profile upgrade run --rm db-upgrade`.
+3. `docker compose --profile upgrade down`, then `docker compose up`.
+4. Once SonarQube shows your projects, remove the `postgresql_data` volume.
 
 ### From the Community Branch Plugin
 

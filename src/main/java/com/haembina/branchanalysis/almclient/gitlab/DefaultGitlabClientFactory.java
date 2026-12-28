@@ -21,9 +21,8 @@ package com.haembina.branchanalysis.almclient.gitlab;
 
 import java.util.Optional;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.client.config.RequestConfig;
@@ -38,7 +37,7 @@ import org.sonar.db.alm.setting.ProjectAlmSettingDto;
 @ComputeEngineSide
 public class DefaultGitlabClientFactory implements GitlabClientFactory {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final LinkHeaderReader linkHeaderReader;
     private final Settings settings;
 
@@ -46,7 +45,8 @@ public class DefaultGitlabClientFactory implements GitlabClientFactory {
         super();
         this.linkHeaderReader = linkHeaderReader;
         this.settings = settings;
-        this.objectMapper = JsonMapper.builder()
+        this.jsonMapper = JsonMapper.builder()
+                .configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false)
                 .configure(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT, true)
                 .configure(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY, true)
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -64,6 +64,6 @@ public class DefaultGitlabClientFactory implements GitlabClientFactory {
                 .setConnectTimeout(30_000)
                 .setSocketTimeout(30_000)
                 .build());
-        return new GitlabRestClient(apiURL, apiToken, linkHeaderReader, objectMapper, builder::build);
+        return new GitlabRestClient(apiURL, apiToken, linkHeaderReader, jsonMapper, builder::build);
     }
 }

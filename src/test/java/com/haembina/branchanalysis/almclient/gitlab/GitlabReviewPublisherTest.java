@@ -19,8 +19,6 @@
  */
 package com.haembina.branchanalysis.almclient.gitlab;
 
-import com.haembina.branchanalysis.almclient.gitlab.model.DraftNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

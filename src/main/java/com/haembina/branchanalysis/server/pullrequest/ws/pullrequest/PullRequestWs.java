@@ -21,7 +21,6 @@ package com.haembina.branchanalysis.server.pullrequest.ws.pullrequest;
 
 import org.sonar.api.server.ws.WebService;
 
-import com.haembina.branchanalysis.server.pullrequest.ws.pullrequest.action.PullRequestWsAction;
 
 public class PullRequestWs implements WebService {
 

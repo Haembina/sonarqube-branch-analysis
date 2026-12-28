@@ -19,7 +19,9 @@
 package com.haembina.branchanalysis.almclient.azuredevops;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -37,6 +39,10 @@ import org.mockito.MockedStatic;
 import org.sonar.api.config.internal.Settings;
 import org.sonar.db.alm.setting.AlmSettingDto;
 import org.sonar.db.alm.setting.ProjectAlmSettingDto;
+
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequest;
+
+import tools.jackson.databind.json.JsonMapper;
 
 class DefaultAzureDevopsClientFactoryTest {
 
@@ -97,5 +103,11 @@ class DefaultAzureDevopsClientFactoryTest {
         assertThatThrownBy(() -> underTest.createClient(projectAlmSettingDto, almSettingDto))
                 .isExactlyInstanceOf(IllegalStateException.class)
                 .hasMessage("Personal Access Token must be provided");
+    }
+
+    @Test
+    void shouldReadAnAbsentNumberAsZero() {
+        assertThat(underTest).extracting("jsonMapper", as(type(JsonMapper.class)))
+                .satisfies(jsonMapper -> assertThat(jsonMapper.readValue("{\"pullRequestId\":null}", PullRequest.class).getId()).isZero());
     }
 }

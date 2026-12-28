@@ -81,7 +81,7 @@ api() {
 assert_running() {
   if [ "$(docker inspect -f '{{.State.Running}}' "${container}" 2>/dev/null)" != true ]; then
     local watermark
-    watermark=$(docker logs "${container}" 2>&1 | grep -m 1 'disk watermark' || true)
+    watermark=$(grep -m 1 'disk watermark' <<<"$(docker logs "${container}" 2>&1)" || true)
     fail "SonarQube stopped during startup${watermark:+: ${watermark}}"
   fi
 }
@@ -137,7 +137,7 @@ api "${SONARQUBE_URL}/api/plugins/installed" | jq -e '.plugins | any(.key == "ha
   || fail "haembinabranchanalysis is not installed"
 api "${SONARQUBE_URL}/api/features/list" | jq -e 'index("monorepo") != null' >/dev/null \
   || fail "the plugin's monorepo feature is not registered"
-curl --silent --show-error --fail "${SONARQUBE_URL}/" | grep -q 'id="content"' \
+grep -q 'id="content"' <<<"$(curl --silent --show-error --fail "${SONARQUBE_URL}/")" \
   || fail "the webapp does not serve its index page"
 
 api -X POST "${SONARQUBE_URL}/api/projects/create" -d "project=${project_key}" -d "name=${project_key}" >/dev/null

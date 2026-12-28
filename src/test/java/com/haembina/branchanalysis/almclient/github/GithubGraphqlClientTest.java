@@ -36,10 +36,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
-import com.haembina.branchanalysis.almclient.github.model.ReviewThread;
-import com.haembina.branchanalysis.almclient.github.model.ReviewThreadComment;
 
 import okhttp3.OkHttpClient;
 
@@ -53,7 +51,7 @@ class GithubGraphqlClientTest {
         .build();
 
     private GithubGraphqlClient client() {
-        return new GithubGraphqlClient(new OkHttpClient(), new ObjectMapper(), wireMock.baseUrl() + "/", "installation-token");
+        return new GithubGraphqlClient(new OkHttpClient(), new JsonMapper(), wireMock.baseUrl() + "/", "installation-token");
     }
 
     @Test
@@ -133,5 +131,14 @@ class GithubGraphqlClientTest {
         assertThatThrownBy(() -> client().resolveReviewThread("thread-1"))
             .isInstanceOf(IOException.class)
             .hasMessageContaining("Resource not accessible by integration");
+    }
+
+    @Test
+    void shouldThrowAnIoExceptionWhenTheResponseIsNotJson() {
+        wireMock.stubFor(post(urlEqualTo("/graphql")).willReturn(okJson("<html>")));
+
+        assertThatThrownBy(() -> client().resolveReviewThread("thread-1"))
+            .isExactlyInstanceOf(IOException.class)
+            .hasMessageStartingWith("Could not read the GitHub GraphQL response: ");
     }
 }

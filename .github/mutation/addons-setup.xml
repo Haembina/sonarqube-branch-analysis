@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations version="1.2">
+  <files>
+    <file>sonarqube-webapp-addons/setup.sh</file>
+  </files>
+  <commands>
+    <command timeout="30">timeout 20 bash sonarqube-webapp-addons/test-setup.sh</command>
+  </commands>
+</mutations>

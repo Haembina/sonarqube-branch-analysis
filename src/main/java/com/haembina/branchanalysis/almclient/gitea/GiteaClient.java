@@ -23,10 +23,6 @@ import java.util.List;
 import java.util.Optional;
 
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.gitea.model.Comment;
-import com.haembina.branchanalysis.almclient.gitea.model.CommitStatus;
-import com.haembina.branchanalysis.almclient.gitea.model.PullRequest;
-import com.haembina.branchanalysis.almclient.gitea.model.User;
 
 public interface GiteaClient {
 
@@ -39,6 +35,8 @@ public interface GiteaClient {
     void createComment(String repository, long index, String body) throws IOException;
 
     void editComment(String repository, long commentId, String body) throws IOException;
+
+    void deleteComment(String repository, long commentId) throws IOException;
 
     void setCommitStatus(String repository, String sha, CommitStatus status) throws IOException;
 

@@ -22,7 +22,7 @@ package com.haembina.branchanalysis.server.pullrequest.validator;
 import com.haembina.branchanalysis.InvalidConfigurationException;
 import com.haembina.branchanalysis.almclient.azuredevops.AzureDevopsClient;
 import com.haembina.branchanalysis.almclient.azuredevops.AzureDevopsClientFactory;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Repository;
+import com.haembina.branchanalysis.almclient.azuredevops.Repository;
 import org.assertj.core.api.Condition;
 import org.junit.jupiter.api.Test;
 import org.sonar.db.alm.setting.ALM;

@@ -36,11 +36,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.bitbucket.model.BitbucketConfiguration;
-import com.haembina.branchanalysis.almclient.bitbucket.model.cloud.CloudAnnotation;
+import com.haembina.branchanalysis.almclient.bitbucket.cloud.CloudAnnotation;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -89,7 +88,7 @@ class BitbucketCloudClientRequestTest {
     void shouldExchangeClientCredentialsForBearerToken() throws IOException {
         when(body.string()).thenReturn("{\"access_token\":\"bearer\"}");
 
-        assertThat(BitbucketCloudClient.negotiateBearerToken("id", "secret", new ObjectMapper(), httpClient)).isEqualTo("bearer");
+        assertThat(BitbucketCloudClient.negotiateBearerToken("id", "secret", new JsonMapper(), httpClient)).isEqualTo("bearer");
 
         Request request = sentRequest();
         assertThat(request.url()).hasToString("https://bitbucket.org/site/oauth2/access_token");
@@ -99,9 +98,9 @@ class BitbucketCloudClientRequestTest {
     @Test
     void shouldReportFailedTokenExchange() throws IOException {
         when(call.execute()).thenThrow(new IOException("unreachable"));
-        ObjectMapper objectMapper = new ObjectMapper();
+        JsonMapper jsonMapper = new JsonMapper();
 
-        assertThatThrownBy(() -> BitbucketCloudClient.negotiateBearerToken("id", "secret", objectMapper, httpClient))
+        assertThatThrownBy(() -> BitbucketCloudClient.negotiateBearerToken("id", "secret", jsonMapper, httpClient))
                 .isExactlyInstanceOf(IllegalStateException.class)
                 .hasMessage("Could not retrieve bearer token")
                 .hasCauseInstanceOf(IOException.class);
@@ -111,7 +110,7 @@ class BitbucketCloudClientRequestTest {
     void shouldReadRepositorySlug() throws IOException {
         when(response.isSuccessful()).thenReturn(true);
         when(body.string()).thenReturn("{\"slug\":\"repository\"}");
-        BitbucketCloudClient underTest = new BitbucketCloudClient(new ObjectMapper(), httpClient, new BitbucketConfiguration("project", "repository"));
+        BitbucketCloudClient underTest = new BitbucketCloudClient(new JsonMapper(), httpClient, new BitbucketConfiguration("project", "repository"));
 
         assertThat(underTest.retrieveRepository().getSlug()).isEqualTo("repository");
 
@@ -122,7 +121,7 @@ class BitbucketCloudClientRequestTest {
 
     @Test
     void shouldLeaveAnnotationsInPlaceBecauseReportUploadReplacesThem() {
-        BitbucketCloudClient underTest = new BitbucketCloudClient(new ObjectMapper(), httpClient, new BitbucketConfiguration("project", "repository"));
+        BitbucketCloudClient underTest = new BitbucketCloudClient(new JsonMapper(), httpClient, new BitbucketConfiguration("project", "repository"));
 
         underTest.deleteAnnotations("commit", "reportKey");
 
@@ -133,9 +132,9 @@ class BitbucketCloudClientRequestTest {
     void shouldLogAnnotationPayloadAtDebug() throws IOException {
         clientLogger.setLevel(Level.DEBUG);
         when(response.isSuccessful()).thenReturn(true);
-        ObjectMapper objectMapper = mock();
-        when(objectMapper.writeValueAsString(any())).thenReturn("[annotations]");
-        BitbucketCloudClient underTest = new BitbucketCloudClient(objectMapper, httpClient, new BitbucketConfiguration("project", "repository"));
+        JsonMapper jsonMapper = mock();
+        when(jsonMapper.writeValueAsString(any())).thenReturn("[annotations]");
+        BitbucketCloudClient underTest = new BitbucketCloudClient(jsonMapper, httpClient, new BitbucketConfiguration("project", "repository"));
 
         underTest.uploadAnnotations("commit", Set.of(mock(CloudAnnotation.class)), "reportKey");
 
@@ -146,9 +145,9 @@ class BitbucketCloudClientRequestTest {
     void shouldLogWhyAnnotationPayloadCouldNotBeWrittenAtDebug() throws IOException {
         clientLogger.setLevel(Level.DEBUG);
         when(response.isSuccessful()).thenReturn(true);
-        ObjectMapper objectMapper = mock();
-        when(objectMapper.writeValueAsString(any())).thenReturn("[annotations]").thenThrow(new JsonProcessingException("cyclic") { });
-        BitbucketCloudClient underTest = new BitbucketCloudClient(objectMapper, httpClient, new BitbucketConfiguration("project", "repository"));
+        JsonMapper jsonMapper = mock();
+        when(jsonMapper.writeValueAsString(any())).thenReturn("[annotations]").thenThrow(new JacksonException("cyclic") { });
+        BitbucketCloudClient underTest = new BitbucketCloudClient(jsonMapper, httpClient, new BitbucketConfiguration("project", "repository"));
 
         underTest.uploadAnnotations("commit", Set.of(mock(CloudAnnotation.class)), "reportKey");
 
@@ -157,7 +156,7 @@ class BitbucketCloudClientRequestTest {
     }
 
     private BitbucketCloudClient cloudClient() {
-        return new BitbucketCloudClient(new ObjectMapper(), httpClient, new BitbucketConfiguration("workspace", "repository"));
+        return new BitbucketCloudClient(new JsonMapper(), httpClient, new BitbucketConfiguration("workspace", "repository"));
     }
 
     @Test
@@ -211,5 +210,28 @@ class BitbucketCloudClientRequestTest {
 
         BitbucketCloudClient underTest = cloudClient();
         assertThatThrownBy(() -> underTest.retrieveBranchHead("main")).isInstanceOf(BitbucketCloudException.class);
+    }
+
+    @Test
+    void shouldReportATokenResponseThatIsNotJson() throws IOException {
+        when(body.string()).thenReturn("<html>");
+        JsonMapper jsonMapper = new JsonMapper();
+
+        assertThatThrownBy(() -> BitbucketCloudClient.negotiateBearerToken("id", "secret", jsonMapper, httpClient))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("Could not retrieve bearer token")
+                .hasCauseInstanceOf(IOException.class);
+    }
+
+    @Test
+    void shouldThrowAnIoExceptionWhenAResponseIsNotJson() throws IOException {
+        when(response.isSuccessful()).thenReturn(true);
+        when(body.string()).thenReturn("<html>");
+        BitbucketCloudClient underTest = cloudClient();
+
+        assertThatThrownBy(underTest::retrieveRepository).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Bitbucket Cloud response: ");
+        assertThatThrownBy(() -> underTest.retrieveBranchHead("main")).isExactlyInstanceOf(IOException.class)
+                .hasMessageStartingWith("Could not read the Bitbucket Cloud response: ");
     }
 }

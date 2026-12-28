@@ -19,7 +19,7 @@
  */
 package com.haembina.branchanalysis.scanner;
 
-import com.haembina.branchanalysis.ce.pullrequest.gitlab.GitlabMergeRequestDecorator;
+import com.haembina.branchanalysis.ce.pullrequest.forge.GitlabMergeRequestDecorator;
 import org.sonar.api.batch.sensor.Sensor;
 import org.sonar.api.batch.sensor.SensorContext;
 import org.sonar.api.batch.sensor.SensorDescriptor;

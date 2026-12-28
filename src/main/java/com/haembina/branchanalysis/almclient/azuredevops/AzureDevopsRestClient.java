@@ -19,23 +19,20 @@
  */
 package com.haembina.branchanalysis.almclient.azuredevops;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.haembina.branchanalysis.almclient.ChangeRequestState;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CommentThread;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CommentThreadResponse;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Commit;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Commits;
-import com.haembina.branchanalysis.almclient.azuredevops.model.ConnectionData;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CreateCommentRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.CreateCommentThreadRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.GitPullRequestStatus;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequestIteration;
-import com.haembina.branchanalysis.almclient.azuredevops.model.PullRequestIterationList;
-import com.haembina.branchanalysis.almclient.azuredevops.model.Repository;
-import com.haembina.branchanalysis.almclient.azuredevops.model.UpdateCommentThreadStatusRequest;
-import com.haembina.branchanalysis.almclient.azuredevops.model.enums.CommentThreadStatus;
+import com.haembina.branchanalysis.almclient.JsonResponse;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThread;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThreadResponse;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CreateCommentThreadRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.status.GitPullRequestStatus;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequestIteration;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.PullRequestIterationList;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.UpdateCommentThreadStatusRequest;
+import com.haembina.branchanalysis.almclient.azuredevops.pullrequest.CommentThreadStatus;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.RequestBuilder;
 import org.apache.http.entity.ContentType;
@@ -62,21 +59,21 @@ public class AzureDevopsRestClient implements AzureDevopsClient {
 
     private final String authToken;
     private final String apiUrl;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final Supplier<CloseableHttpClient> httpClientFactory;
 
-    AzureDevopsRestClient(String apiUrl, String authToken, ObjectMapper objectMapper, Supplier<CloseableHttpClient> httpClientFactory) {
+    AzureDevopsRestClient(String apiUrl, String authToken, JsonMapper jsonMapper, Supplier<CloseableHttpClient> httpClientFactory) {
         super();
         this.apiUrl = apiUrl;
         this.authToken = authToken;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.httpClientFactory = httpClientFactory;
     }
 
     @Override
     public void submitPullRequestStatus(String projectId, String repositoryName, int pullRequestId, GitPullRequestStatus status) throws IOException {
         String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s/statuses?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, API_VERSION_PREVIEW);
-        execute(url, "post", objectMapper.writeValueAsString(status), null);
+        execute(url, "post", jsonMapper.writeValueAsString(status), null);
     }
 
     @Override
@@ -94,21 +91,36 @@ public class AzureDevopsRestClient implements AzureDevopsClient {
     @Override
     public CommentThread createThread(String projectId, String repositoryName, int pullRequestId, CreateCommentThreadRequest thread) throws IOException {
         String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s/threads?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, API_VERSION);
-        return execute(url, "post", objectMapper.writeValueAsString(thread), CommentThread.class);
+        return execute(url, "post", jsonMapper.writeValueAsString(thread), CommentThread.class);
     }
 
     @Override
     public void addCommentToThread(String projectId, String repositoryName, int pullRequestId, int threadId, CreateCommentRequest comment) throws IOException {
         String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s/threads/%s/comments?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, threadId, API_VERSION);
-        execute(url, "post", objectMapper.writeValueAsString(comment), null);
+        execute(url, "post", jsonMapper.writeValueAsString(comment), null);
     }
 
     @Override
     public void resolvePullRequestThread(String projectId, String repositoryName, int pullRequestId, int threadId) throws IOException {
+        setPullRequestThreadStatus(projectId, repositoryName, pullRequestId, threadId, CommentThreadStatus.CLOSED);
+    }
+
+    @Override
+    public void reopenPullRequestThread(String projectId, String repositoryName, int pullRequestId, int threadId) throws IOException {
+        setPullRequestThreadStatus(projectId, repositoryName, pullRequestId, threadId, CommentThreadStatus.ACTIVE);
+    }
+
+    @Override
+    public void editPullRequestThreadComment(String projectId, String repositoryName, int pullRequestId, int threadId, int commentId, CreateCommentRequest comment) throws IOException {
+        String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s/threads/%s/comments/%s?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, threadId, commentId, API_VERSION);
+        execute(url, "patch", jsonMapper.writeValueAsString(comment), null);
+    }
+
+    private void setPullRequestThreadStatus(String projectId, String repositoryName, int pullRequestId, int threadId, CommentThreadStatus status) throws IOException {
         String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s/threads/%s?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, threadId, API_VERSION);
 
-        UpdateCommentThreadStatusRequest commentThread = new UpdateCommentThreadStatusRequest(CommentThreadStatus.CLOSED);
-        execute(url, "patch", objectMapper.writeValueAsString(commentThread), null);
+        UpdateCommentThreadStatusRequest commentThread = new UpdateCommentThreadStatusRequest(status);
+        execute(url, "patch", jsonMapper.writeValueAsString(commentThread), null);
     }
 
     @Override
@@ -152,10 +164,10 @@ public class AzureDevopsRestClient implements AzureDevopsClient {
     public ChangeRequestState retrievePullRequestState(String projectId, String repositoryName, int pullRequestId) throws IOException {
         String url = String.format("%s/%s/_apis/git/repositories/%s/pullRequests/%s?api-version=%s", apiUrl, encode(projectId), encode(repositoryName), pullRequestId, API_VERSION);
         JsonNode pullRequest = Objects.requireNonNull(execute(url, "get", null, JsonNode.class));
-        if ("active".equals(pullRequest.path("status").asText())) {
+        if ("active".equals(pullRequest.path("status").asString())) {
             return ChangeRequestState.OPEN;
         }
-        return ChangeRequestState.closedAt(pullRequest.path("closedDate").asText(null));
+        return ChangeRequestState.closedAt(pullRequest.path("closedDate").asString(null));
     }
 
     @Override
@@ -164,8 +176,8 @@ public class AzureDevopsRestClient implements AzureDevopsClient {
         JsonNode refs = Objects.requireNonNull(execute(url, "get", null, JsonNode.class));
         String name = "refs/heads/" + branch;
         for (JsonNode ref : refs.path("value")) {
-            if (name.equals(ref.path("name").asText())) {
-                return Optional.of(ref.path("objectId").asText());
+            if (name.equals(ref.path("name").asString())) {
+                return Optional.of(ref.path("objectId").asString());
             }
         }
         return Optional.empty();
@@ -185,8 +197,13 @@ public class AzureDevopsRestClient implements AzureDevopsClient {
 
             validateResponse(httpResponse);
 
-            return null == type ? null : objectMapper.readValue(EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8), type);
+            return null == type ? null : readResponse(httpResponse, type);
         }
+    }
+
+    private <T> T readResponse(HttpResponse httpResponse, Class<T> type) throws IOException {
+        String json = EntityUtils.toString(httpResponse.getEntity(), StandardCharsets.UTF_8);
+        return JsonResponse.read("Azure DevOps", () -> jsonMapper.readValue(json, type));
     }
 
     private static void validateResponse(HttpResponse httpResponse) {

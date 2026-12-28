@@ -19,7 +19,7 @@
  */
 package com.haembina.branchanalysis.almclient.bitbucket;
 
-import com.haembina.branchanalysis.almclient.bitbucket.model.server.ErrorResponse;
+import com.haembina.branchanalysis.almclient.bitbucket.server.ErrorResponse;
 
 import java.util.Optional;
 import java.util.stream.Collectors;

@@ -33,11 +33,11 @@ import org.sonar.db.component.BranchDao;
 import org.sonar.db.component.BranchDto;
 import org.sonar.db.protobuf.DbProjectBranches;
 
-import com.haembina.branchanalysis.ce.pullrequest.gitea.GiteaPullRequestDecorator;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import com.haembina.branchanalysis.ce.pullrequest.forge.GiteaPullRequestDecorator;
 
 public class PullRequestPostAnalysisTask implements PostProjectAnalysisTask {
 

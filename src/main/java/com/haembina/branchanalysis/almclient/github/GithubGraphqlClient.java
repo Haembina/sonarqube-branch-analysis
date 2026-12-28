@@ -23,11 +23,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.StreamSupport;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.haembina.branchanalysis.almclient.github.model.ReviewThread;
-import com.haembina.branchanalysis.almclient.github.model.ReviewThreadComment;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import com.haembina.branchanalysis.almclient.JsonResponse;
 
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -60,13 +59,13 @@ public class GithubGraphqlClient {
         "mutation($commentId: ID!) { deletePullRequestReviewComment(input: {id: $commentId}) { pullRequestReview { id } } }";
 
     private final OkHttpClient httpClient;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final String endpoint;
     private final String token;
 
-    public GithubGraphqlClient(OkHttpClient httpClient, ObjectMapper objectMapper, String apiUrl, String token) {
+    public GithubGraphqlClient(OkHttpClient httpClient, JsonMapper jsonMapper, String apiUrl, String token) {
         this.httpClient = httpClient;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.endpoint = graphqlEndpoint(apiUrl);
         this.token = token;
     }
@@ -85,7 +84,7 @@ public class GithubGraphqlClient {
         String cursor = null;
         boolean hasNextPage;
         do {
-            ObjectNode variables = objectMapper.createObjectNode()
+            ObjectNode variables = jsonMapper.createObjectNode()
                 .put("owner", ownerAndName[0])
                 .put("name", ownerAndName[1])
                 .put("number", pullRequestNumber)
@@ -97,45 +96,45 @@ public class GithubGraphqlClient {
             }
             JsonNode pageInfo = reviewThreads.path("pageInfo");
             hasNextPage = pageInfo.path("hasNextPage").asBoolean();
-            cursor = pageInfo.path("endCursor").asText(null);
+            cursor = pageInfo.path("endCursor").asString(null);
         } while (hasNextPage);
         return threads;
     }
 
     public void resolveReviewThread(String threadId) throws IOException {
-        execute(RESOLVE_THREAD_MUTATION, objectMapper.createObjectNode().put("threadId", threadId));
+        execute(RESOLVE_THREAD_MUTATION, jsonMapper.createObjectNode().put("threadId", threadId));
     }
 
     public void replyToReviewThread(String threadId, String body) throws IOException {
-        execute(REPLY_TO_THREAD_MUTATION, objectMapper.createObjectNode().put("threadId", threadId).put("body", body));
+        execute(REPLY_TO_THREAD_MUTATION, jsonMapper.createObjectNode().put("threadId", threadId).put("body", body));
     }
 
     public void deleteReviewComment(String commentId) throws IOException {
-        execute(DELETE_COMMENT_MUTATION, objectMapper.createObjectNode().put("commentId", commentId));
+        execute(DELETE_COMMENT_MUTATION, jsonMapper.createObjectNode().put("commentId", commentId));
     }
 
     private static ReviewThread toReviewThread(JsonNode thread) {
         List<ReviewThreadComment> comments = StreamSupport.stream(thread.path("comments").path("nodes").spliterator(), false)
-            .map(comment -> new ReviewThreadComment(comment.path("id").asText(), comment.path("body").asText(),
-                comment.path("author").path("login").asText(null)))
+            .map(comment -> new ReviewThreadComment(comment.path("id").asString(), comment.path("body").asString(),
+                comment.path("author").path("login").asString(null)))
             .toList();
-        return new ReviewThread(thread.path("id").asText(), thread.path("isResolved").asBoolean(), comments);
+        return new ReviewThread(thread.path("id").asString(), thread.path("isResolved").asBoolean(), comments);
     }
 
     private JsonNode execute(String query, ObjectNode variables) throws IOException {
-        ObjectNode payload = objectMapper.createObjectNode().put("query", query);
+        ObjectNode payload = jsonMapper.createObjectNode().put("query", query);
         payload.set("variables", variables);
         Request request = new Request.Builder()
             .url(endpoint)
             .header("Authorization", "Bearer " + token)
-            .post(RequestBody.create(objectMapper.writeValueAsString(payload), APPLICATION_JSON))
+            .post(RequestBody.create(jsonMapper.writeValueAsString(payload), APPLICATION_JSON))
             .build();
         try (Response response = httpClient.newCall(request).execute()) {
             String body = response.body().string();
             if (!response.isSuccessful()) {
                 throw new IOException("GitHub GraphQL request failed with HTTP " + response.code() + ": " + body);
             }
-            JsonNode result = objectMapper.readTree(body);
+            JsonNode result = JsonResponse.read("GitHub GraphQL", () -> jsonMapper.readTree(body));
             JsonNode errors = result.path("errors");
             if (!errors.isEmpty()) {
                 throw new IOException("GitHub GraphQL request failed: " + errors);

@@ -32,16 +32,15 @@ import org.sonar.db.project.ProjectDto;
 import org.sonar.server.user.UserSession;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 final class FreshnessRequests {
 
     static final String PROJECTS_PARAMETER = "projects";
     static final int MAX_PROJECTS = 100;
 
-    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
-        .defaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.USE_DEFAULTS))
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder()
+        .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
         .build();
 
     private FreshnessRequests() {
@@ -64,7 +63,7 @@ final class FreshnessRequests {
         stream.setMediaType("application/json");
         stream.setStatus(200);
         try (OutputStream output = stream.output()) {
-            OBJECT_MAPPER.writeValue(output, body);
+            JSON_MAPPER.writeValue(output, body);
         }
     }
 }

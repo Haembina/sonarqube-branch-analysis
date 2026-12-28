@@ -19,13 +19,11 @@
  */
 package com.haembina.branchanalysis.almclient.gitlab;
 
-import com.haembina.branchanalysis.almclient.gitlab.model.CommitNote;
-import com.haembina.branchanalysis.almclient.gitlab.model.MergeRequestNote;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import org.apache.http.impl.client.HttpClients;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
@@ -48,7 +46,7 @@ class GitlabReviewPublisherIntegrationTest {
 
     private GitlabClient client() {
         return new GitlabRestClient(server.baseUrl() + "/api/v4", "token", new DefaultLinkHeaderReader(),
-                new ObjectMapper(), HttpClients::createDefault);
+                new JsonMapper(), HttpClients::createDefault);
     }
 
     @Test
